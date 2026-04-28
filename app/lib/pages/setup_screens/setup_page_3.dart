@@ -50,7 +50,7 @@ class _SetupPage3State extends ConsumerState<SetupPage3> {
       }
     };
 
-    WebSocketService().sendMessageRaw(jsonEncode(request));
+    webSocketService().sendMessageRaw(jsonEncode(request));
   }
 
   @override
