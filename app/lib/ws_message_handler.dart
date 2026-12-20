@@ -234,6 +234,21 @@ void onMessage(Map<String, dynamic> data) async {
       webSocketService.sendMessage(jsonEncode(replyPayload));
       break;
     }
+
+    // Server meldet: ein neuer User ist einem Chat beigetreten, in dem wir Mitglied sind.
+    // body: { chatId, chatName, user { userId, username, joinedTimestamp, lastSeen }, receiversList }
+    case "chat_member_joined": {
+      final Map<String, dynamic> body = Map<String, dynamic>.from(data["body"]);
+      final int chatId = body["chatId"];
+      final UserModel user = UserModel.fromJson(Map<String, dynamic>.from(body["user"]));
+
+      if (user.userId != container.read(authServiceProvider).userId) {
+        await databaseService.addUserToChat(chatId, user);
+        chatProvider.loadChats();
+      }
+
+      break;
+    }
   }
 }
 
