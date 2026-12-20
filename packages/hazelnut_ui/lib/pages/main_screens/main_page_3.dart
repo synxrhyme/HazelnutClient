@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/chat_provider.dart';
 import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/message_provider.dart';
-import 'package:hazelnut_logic/util.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
 
 class MainPage3 extends ConsumerStatefulWidget {
@@ -47,67 +46,91 @@ class _MainPage3State extends ConsumerState<MainPage3> {
         children: [
           ElevatedButton(
             onPressed: () => setState(() {
-              if (showing > 1) { showing = 0; }
-              else { showing += 1; }
+              if (showing > 1) {
+                showing = 0;
+              } else {
+                showing += 1;
+              }
             }),
             child: Text("change"),
           ),
           Builder(
             builder: (context) {
               switch (showing) {
-                case 0: return const Text("Chats");
-                case 1: return const Text("Messages");
-                case 2: return const Text("Users");
-                default: return const SizedBox.shrink();
+                case 0:
+                  return const Text("Chats");
+                case 1:
+                  return const Text("Messages");
+                case 2:
+                  return const Text("Users");
+                default:
+                  return const SizedBox.shrink();
               }
-            }
+            },
           ),
           Expanded(
             child: Builder(
               builder: (context) {
                 switch (showing) {
-                  case 0: return ListView.builder(
-                    itemCount: chatProvider.chats.length,
-                    itemBuilder: (context, index) {
-                      return ListTile(
-                        title: Text(chatProvider.chats[index].chatName),
-                        subtitle: Text("${chatProvider.chats[index].createdByName} -- ${chatProvider.chats[index].chatId}"),
-                      );
-                    }
-                  );
+                  case 0:
+                    return ListView.builder(
+                      itemCount: chatProvider.chats.length,
+                      itemBuilder: (context, index) {
+                        return ListTile(
+                          title: Text(chatProvider.chats[index].chatName),
+                          subtitle: Text(
+                            "${chatProvider.chats[index].createdByName} -- ${chatProvider.chats[index].chatId}",
+                          ),
+                        );
+                      },
+                    );
 
-                  case 1: return ListView.builder(
-                    itemCount: messageProvider.messagesForChat(0).length,
-                    itemBuilder: (context, index) {
-                      return ListTile(
-                        title: Text("${messageProvider.messagesForChat(0)[index].senderName} -- ${messageProvider.messagesForChat(0)[index].messageId} -- pending: ${messageProvider.messagesForChat(0)[index].pending.isOdd ? "true" : "false"}"),
-                        subtitle: Text("${messageProvider.messagesForChat(0)[index].text} -- ${messageProvider.messagesForChat(0)[index].sentTimestamp}"),
-                      );
-                    }
-                  );
+                  case 1:
+                    return ListView.builder(
+                      itemCount: messageProvider.messagesForChat(0).length,
+                      itemBuilder: (context, index) {
+                        return ListTile(
+                          title: Text(
+                            "${messageProvider.messagesForChat(0)[index].senderName} -- ${messageProvider.messagesForChat(0)[index].messageId} -- pending: ${messageProvider.messagesForChat(0)[index].pending.isOdd ? "true" : "false"}",
+                          ),
+                          subtitle: Text(
+                            "${messageProvider.messagesForChat(0)[index].text} -- ${messageProvider.messagesForChat(0)[index].sentTimestamp}",
+                          ),
+                        );
+                      },
+                    );
 
-                  case 2: return FutureBuilder(
-                    future: databaseService.loadAllUsers(),
-                    builder: (context, asyncSnapshot) {
-                      while (asyncSnapshot.connectionState != ConnectionState.done) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-
-                      return ListView.builder(
-                        itemCount: asyncSnapshot.data?.length ?? 0,
-                        itemBuilder: (context, index) {
-                          return ListTile(
-                            title: Text("${asyncSnapshot.data?[index].userId} -- ${asyncSnapshot.data?[index].username}"),
-                            subtitle: Text("online: ${asyncSnapshot.data?[index].online} -- last seen: ${asyncSnapshot.data?[index].lastSeen}"),
+                  case 2:
+                    return FutureBuilder(
+                      future: databaseService.loadAllUsers(),
+                      builder: (context, asyncSnapshot) {
+                        while (asyncSnapshot.connectionState !=
+                            ConnectionState.done) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
                           );
                         }
-                      );
-                    }
-                  );
 
-                  default: return const SizedBox.shrink();
+                        return ListView.builder(
+                          itemCount: asyncSnapshot.data?.length ?? 0,
+                          itemBuilder: (context, index) {
+                            return ListTile(
+                              title: Text(
+                                "${asyncSnapshot.data?[index].userId} -- ${asyncSnapshot.data?[index].username}",
+                              ),
+                              subtitle: Text(
+                                "online: ${asyncSnapshot.data?[index].online} -- last seen: ${asyncSnapshot.data?[index].lastSeen}",
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    );
+
+                  default:
+                    return const SizedBox.shrink();
                 }
-              }
+              },
             ),
           ),
         ],

@@ -50,3 +50,8 @@ app.*.map.json
 firebase.json
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
+
+# Release-Build-Konfiguration mit geheimer ID (siehe build.bat)
+prod.config.json
+# Symbolzuordnung des obfuszierten Builds (--split-debug-info)
+/debug_info/

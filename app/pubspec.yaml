@@ -42,7 +42,6 @@ dependencies:
   crypto: ^3.0.6
   mlkem_native: ^1.0.3
   ffi: ^2.0.0
-  flutter_dotenv: ^6.0.0
   cryptography: ^2.9.0
   characters: ^1.4.0
   flutter_native_splash: ^2.4.8
@@ -57,7 +56,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/noise.png
-    - .env
   fonts:
     - family: Space Grotesk
       fonts:

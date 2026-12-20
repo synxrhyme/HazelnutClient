@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'package:cryptography/cryptography.dart' as crypto;
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:hazelnut_logic/crypto_service.dart';
+import 'package:hazelnut_shared/status_codes.dart';
 import 'package:mlkem_native/mlkem768.dart';
+
+/// App-ID aus der Build-Konfiguration: `--dart-define-from-file=prod.config.json`
+/// (gilt auch für `flutter run`). Compile-time-Konstante, kein Asset in der APK.
+const String _appId = String.fromEnvironment('ID');
 
 class WebSocketHandshake {
   final CryptoService cryptoService;
@@ -31,6 +35,12 @@ class WebSocketHandshake {
   }
 
   Future<void> initiate() async {
+    if (_appId.isEmpty) {
+      throw StateError(
+        "App-ID fehlt: mit --dart-define-from-file=prod.config.json bauen/starten",
+      );
+    }
+
     final mlkem = MLKEM768();
     _mlkemKeyPair = mlkem.generateKeyPair();
 
@@ -52,7 +62,7 @@ class WebSocketHandshake {
     ]);
 
     final signature = await algorithm.sign(messageToSign, keyPair: ed25519KeyPair);
-    final idHash = await crypto.Sha256().hash(dotenv.get("ID").codeUnits);
+    final idHash = await crypto.Sha256().hash(utf8.encode(_appId));
 
     final data = jsonEncode({
       "type": "key_exchange",
@@ -68,7 +78,7 @@ class WebSocketHandshake {
   }
 
   Future<void> handleResponse(Map<String, dynamic> data) async {
-    if (data["status"] != "success") {
+    if (data["statusCode"] != StatusCodes.SUCCESS) {
       throw Exception("Schlüsselaustausch fehlgeschlagen");
     }
 

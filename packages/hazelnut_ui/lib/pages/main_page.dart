@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/message_provider.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
-import 'package:hazelnut_logic/util.dart';
 import "package:hazelnut_ui/pages/main_screens/main_page_1.dart";
 import "package:hazelnut_ui/pages/main_screens/main_page_2.dart";
 import "package:hazelnut_ui/pages/main_screens/main_page_3.dart";
@@ -18,7 +17,10 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomePage> {
-  final PageController pageController = PageController(initialPage: 0, keepPage: true);
+  final PageController pageController = PageController(
+    initialPage: 0,
+    keepPage: true,
+  );
   int selectedIndex = 0;
 
   late final SecureStorageService secureStorage;
@@ -46,7 +48,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).extension<CustomColors>()!;
-    
+
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: theme.neutral.shade800,
@@ -72,7 +74,9 @@ class _HomePageState extends ConsumerState<HomePage> {
               children: [
                 Container(
                   decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: theme.neutral.shade300!)),
+                    border: Border(
+                      top: BorderSide(color: theme.neutral.shade300!),
+                    ),
                     color: theme.neutral.shade600,
                   ),
                   child: SizedBox(height: 60, width: double.infinity),
@@ -87,11 +91,20 @@ class _HomePageState extends ConsumerState<HomePage> {
                     unselectedItemColor: theme.navbar.unselected,
                     selectedFontSize: 14,
                     unselectedFontSize: 12,
-                    selectedLabelStyle: TextStyle(fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
-                    unselectedLabelStyle: TextStyle(fontFamily: "IBM Sans", fontWeight: FontWeight.w400),
+                    selectedLabelStyle: TextStyle(
+                      fontFamily: "IBM Sans",
+                      fontWeight: FontWeight.w500,
+                    ),
+                    unselectedLabelStyle: TextStyle(
+                      fontFamily: "IBM Sans",
+                      fontWeight: FontWeight.w400,
+                    ),
                     items: [
                       BottomNavigationBarItem(
-                        icon: Padding(padding: EdgeInsets.only(top: 4), child: Icon(Icons.group, size: 27)),
+                        icon: Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: Icon(Icons.group, size: 27),
+                        ),
                         label: 'Chatrooms',
                       ),
                       BottomNavigationBarItem(
@@ -99,7 +112,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                         label: 'Erstellen',
                       ),
                       BottomNavigationBarItem(
-                        icon: Padding(padding: EdgeInsets.only(top: 5), child: Icon(Icons.settings, size: 26)),
+                        icon: Padding(
+                          padding: EdgeInsets.only(top: 5),
+                          child: Icon(Icons.settings, size: 26),
+                        ),
                         label: 'Einstellungen',
                       ),
                     ],
@@ -107,8 +123,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
               ],
             ),
-          )
-        ]
+          ),
+        ],
       ),
     );
   }

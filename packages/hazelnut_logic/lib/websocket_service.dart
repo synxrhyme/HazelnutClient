@@ -9,6 +9,7 @@ import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
 import 'package:hazelnut_logic/websocket_bus.dart';
 import 'package:hazelnut_logic/websocket_handshake.dart';
+import 'package:hazelnut_shared/status_codes.dart';
 
 class WebSocketService {
   final SecureStorageService secureStorage;
@@ -195,7 +196,7 @@ class WebSocketService {
   Future<void> _handleDecrypted(Map<String, dynamic> data) async {
     switch (data["header"]) {
       case "handshake_response": {
-        if (data["status"] == "success") {
+        if (data["statusCode"] == StatusCodes.SUCCESS) {
           debugPrint("[WebSocket] Handshake erfolgreich, Verbindung gesichert");
           _transportReady = true;
 
@@ -226,39 +227,47 @@ class WebSocketService {
       }
 
       case "auth_response": {
-        debugPrint("[WebSocket] Auth response: ${data["status"]}");
+        final statusCode = data["statusCode"];
+        debugPrint("[WebSocket] Auth response: $statusCode");
 
-        if (data["status"] == "valid") {
+        if (statusCode == StatusCodes.SUCCESS) {
           authReady = true;
           webSocketBus.emit("AUTHENTICATED", {});
         }
 
-        else if (data["status"] == "user_invalid") {
+        else if (statusCode == StatusCodes.AUTH_USER_NOT_FOUND) {
           webSocketBus.emit("IVCRED_SIGNOUT", {});
         }
-        
-        else if (data["status"] == "token_invalid") {
+
+        else if (StatusCodes.needsTokenRefresh(statusCode)) {
           webSocketBus.emit('REFRESH_TOKEN', {});
+        }
+
+        else {
+          debugPrint("[WebSocket] Unerwarteter Auth-Status: $statusCode");
         }
 
         break;
       }
 
       case "refresh_response": {
-        debugPrint("[WebSocket] Refresh response: ${data["status"]}");
+        final statusCode = data["statusCode"];
+        debugPrint("[WebSocket] Refresh response: $statusCode");
 
-        if (data["status"] == "success") {
-          secureStorage.saveToken("authToken", data["body"]["authToken"]);
+        if (statusCode == StatusCodes.SUCCESS) {
+          await secureStorage.saveToken("authToken", data["body"]["authToken"]);
           webSocketBus.emit("AUTHENTICATE", {});
         }
-        
-        else if (data["status"] == "user_invalid") {
+
+        else if (statusCode == StatusCodes.AUTH_USER_NOT_FOUND) {
           webSocketBus.emit("IVCRED_SIGNOUT", {});
         }
 
         else {
-          debugPrint("refresh error");
+          debugPrint("[WebSocket] Refresh fehlgeschlagen: $statusCode");
         }
+
+        break;
       }
 
       default:
@@ -329,7 +338,13 @@ class WebSocketService {
     webSocketBus.emit("DIS-AUTHENTICATE", {});
   }
 
-  void refreshForAction(Map<String, dynamic> action) {
+  /// Token abgelaufen/ungültig: Refresh anstoßen und die abgewiesene Aktion
+  /// (falls vom Server mitgeschickt) danach erneut senden.
+  void refreshForAction(Map<String, dynamic>? action) {
+    if (action == null) {
+      webSocketBus.emit('REFRESH_TOKEN', {});
+      return;
+    }
     webSocketBus.emit('REFRESH_TOKEN_FOR_ACTION', {'action': action});
   }
 }

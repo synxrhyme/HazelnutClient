@@ -25,61 +25,56 @@ void onMessage(Map<String, dynamic> data) async {
 
   //-- check message json format
 
-  // Check for auth status
-  switch (data["authStatusCode"]) {
-    case StatusCodes.AUTH_TOKEN_EXPIRED: {
-      webSocketService.refreshForAction(data["action"]);
-      return;
-    }
+  final LoadingService loader = container.read(loadingServiceProvider);
+  final int? statusCode = data["statusCode"];
 
-    case StatusCodes.AUTH_INVALID_TOKEN_FOR_USERID: {
-      debugPrint("Invalid token for userId, signing out");
-      container.read(authServiceProvider).signOut();
-
-      showAnimatedSnackbarGlobal(
-        navigatorKey: navigatorKey,
-        icon: Icons.error_outline_rounded,
-        color1: theme.warning.shade500!,
-        color2: theme.warning.shade400!,
-        title: "Falscher User",
-        heightOffset: 50,
-      );
-
-      return;
-    }
-
-    case StatusCodes.AUTH_USER_NOT_FOUND: {
-      debugPrint("User not found, signing out");
-      container.read(authServiceProvider).signOut();
-
-      showAnimatedSnackbarGlobal(
-        navigatorKey: navigatorKey,
-        icon: Icons.error_outline_rounded,
-        color1: theme.warning.shade500!,
-        color2: theme.warning.shade400!,
-        title: "User unbekannt",
-        heightOffset: 50,
-      );
-
-      return;
-    }
-
-    default: {
-      debugPrint("Unknown authStatusCode: ${data["authStatusCode"]}");
-      break;
-    }
+  // Auth- und Serverfehler gelten für jede Aktion → vor dem Header-Switch auswerten.
+  // Der Server schickt dabei den regulären Antwort-Header der Aktion und die
+  // Originalanfrage in "action" (ohne Credentials) für den Retry nach dem Refresh.
+  if (StatusCodes.needsTokenRefresh(statusCode)) {
+    final action = data["action"];
+    webSocketService.refreshForAction(action is Map ? Map<String, dynamic>.from(action) : null);
+    return;
   }
 
-  // No authStatusCode => success, proceed with handling the message
+  if (statusCode == StatusCodes.AUTH_USER_NOT_FOUND) {
+    debugPrint("User not found, signing out");
+    loader.hide();
+    container.read(authServiceProvider).signOut();
 
-  final SecureStorageService secureStorage = dependencies.secureStorageService;
-  final PreferencesService prefs = dependencies.prefsService;
+    showAnimatedSnackbarGlobal(
+      navigatorKey: navigatorKey,
+      icon: Icons.error_outline_rounded,
+      color1: theme.warning.shade500!,
+      color2: theme.warning.shade400!,
+      title: "User unbekannt",
+      heightOffset: 50,
+    );
+
+    return;
+  }
+
+  if (statusCode == StatusCodes.UNKNOWN_ERROR) {
+    debugPrint("Server error for ${data["header"]}");
+    loader.hide();
+
+    showAnimatedSnackbarGlobal(
+      navigatorKey: navigatorKey,
+      icon: Icons.error_outline_rounded,
+      color1: theme.error.shade500!,
+      color2: theme.error.shade400!,
+      title: "Serverfehler, bitte erneut versuchen",
+      heightOffset: 50,
+    );
+
+    return;
+  }
+
   final DatabaseService databaseService = dependencies.databaseService;
-  
+
   final ChatProvider chatProvider = container.read(chatProviderProvider);
   final MessageProvider messageProvider = container.read(messageProviderProvider);
-  final LoadingService loader = container.read(loadingServiceProvider);
-  
+
   switch (data["header"]) {
     case "registration_response": handleRegistrationResponse(data, dependencies);
 
@@ -102,7 +97,7 @@ void onMessage(Map<String, dynamic> data) async {
           break;
         }
 
-        case StatusCodes.CHAT_CREATION_SUCCESSFUL: {
+        case StatusCodes.SUCCESS: {
           showAnimatedSnackbarGlobal(
             navigatorKey: navigatorKey,
             icon: Icons.check_circle_outline_rounded,
@@ -161,7 +156,7 @@ void onMessage(Map<String, dynamic> data) async {
           break;
         }
 
-        case StatusCodes.CHAT_JOIN_SUCCESSFUL: {
+        case StatusCodes.SUCCESS: {
           final ChatModel chatModel = ChatModel.fromJson(data["body"]);
           chatProvider.addChat(chatModel);
 
@@ -188,18 +183,18 @@ void onMessage(Map<String, dynamic> data) async {
             heightOffset: 50,
           );
 
-          loader.hide();
           navigatorKey.currentState?.pop();
           break;
         }
       }
-      
+
+      loader.hide();
       break;
     }
 
     case "message_response": {
       switch (data["statusCode"]) {
-        case StatusCodes.MESSAGE_SENT_SUCCESSFULLY: {
+        case StatusCodes.SUCCESS: {
           debugPrint("Message sent successfully, updating pending status");
           databaseService.markMessageSent(data["body"]["messageId"]);
           messageProvider.loadAll();
@@ -218,7 +213,7 @@ void onMessage(Map<String, dynamic> data) async {
     }
 
     case "received_message_response": {
-      // no action, only used when token is expired in message_received packet
+      // Server antwortet hier nur bei Auth-Fehlern — die werden oben zentral behandelt.
     }
 
     case "broadcast_message": {
@@ -249,8 +244,8 @@ void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies depen
 
   final CustomColors theme = Theme.of(rootScaffoldMessengerKey.currentContext!).extension<CustomColors>()!;
 
-  switch (data["status"]) {
-    case "success": {
+  switch (data["statusCode"]) {
+    case StatusCodes.SUCCESS: {
       await secureStorage.saveToken("userId",       data["body"]["userId"].toString());
       await secureStorage.saveToken("username",     data["body"]["username"].toString());
       await secureStorage.saveToken("fcmToken",     data["body"]["fcmToken"].toString());
@@ -284,7 +279,8 @@ void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies depen
       break;
     }
 
-    case "username_taken": {
+    case StatusCodes.USERNAME_TAKEN: {
+      container.read(loadingServiceProvider).hide();
       showAnimatedSnackbarGlobal(
         navigatorKey: navigatorKey,
         icon: Icons.error_outline_rounded,
@@ -297,7 +293,8 @@ void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies depen
       break;
     }
 
-    case "app_already_registered": {
+    case StatusCodes.APP_ALREADY_REGISTERED: {
+      container.read(loadingServiceProvider).hide();
       showAnimatedSnackbarGlobal(
         navigatorKey: navigatorKey,
         icon: Icons.error_outline_rounded,

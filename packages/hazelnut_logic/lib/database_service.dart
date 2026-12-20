@@ -6,6 +6,7 @@ import 'package:hazelnut_shared/models.dart';
 class DatabaseService {
   DatabaseService._(this._preferences, this.chatDb, this.messageDb, this.userDb);
 
+  // ignore: unused_field -- will later be used for encryption of the database
   final PreferencesService _preferences;
 
   final Database chatDb;
@@ -17,10 +18,6 @@ class DatabaseService {
     final messageDb = await _initMessageDB();
     final userDb = await _initUserDB();
     return DatabaseService._(preferences, chatDb, messageDb, userDb);
-  }
-
-  Future<void> init() async {
-    // Datenbanken sind bereits in create() initialisiert.
   }
 
   static Future<Database> _initChatDB() async {

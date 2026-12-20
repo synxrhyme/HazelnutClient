@@ -1,22 +1,35 @@
 // ignore_for_file: constant_identifier_names
 
+/// Einheitliche Status-Codes für ALLE Server-Antworten (Feld `statusCode`).
+/// Jede Bedeutung hat genau eine Zahl — unabhängig davon, welche Aktion beantwortet wird.
+/// Gegenstück im Server: schemes/StatusCodes.js (muss identisch sein).
+/// Zahlen sind Wire-Format: nur ergänzen, nie umnummerieren.
 class StatusCodes {
-  static const int AUTH_SUCCESS = 0; // NOT USED
+  static const int SUCCESS = 0;
+
+  // Auth (Login, Refresh, Auth pro Nachricht)
   static const int AUTH_USER_NOT_FOUND = 1;
-  static const int AUTH_INVALID_TOKEN_FOR_USERID = 2;
+  static const int AUTH_TOKEN_INVALID = 2;
   static const int AUTH_TOKEN_EXPIRED = 3;
-  static const int AUTH_UNKNOWN_ERROR = 4;
 
+  static const int UNKNOWN_ERROR = 4;
+
+  // Registrierung
+  static const int USERNAME_TAKEN = 5;
+  static const int APP_ALREADY_REGISTERED = 6;
+
+  // create_chat
   static const int CHAT_ALREADY_EXISTS = 100;
-  static const int CHAT_CREATION_SUCCESSFUL = 101;
 
+  // join_chat
   static const int CHAT_NOT_FOUND = 200;
   static const int CHAT_WRONG_PASSWORD = 201;
   static const int CHAT_ALREADY_JOINED = 202;
-  static const int CHAT_JOIN_SUCCESSFUL = 203;
 
-  static const int MESSAGE_SENT_SUCCESSFULLY = 300;
+  // new_message
   static const int MESSAGE_ID_TAKEN = 301;
 
-  static const int SYNC_MESSAGES_SUCCESS = 400;
+  /// Token-Probleme: per Refresh-Token einen neuen Auth-Token holen.
+  static bool needsTokenRefresh(dynamic code) =>
+      code == AUTH_TOKEN_EXPIRED || code == AUTH_TOKEN_INVALID;
 }
