@@ -222,7 +222,23 @@ void onMessage(Map<String, dynamic> data) async {
 
             chatProvider.loadChats();
           }
-          
+
+          // Bisheriger Verlauf des Chats; Duplikate ignoriert, keine Quittung (wir sind kein Empfänger)
+          final List<dynamic> history = (data["body"]["messages"] as List<dynamic>?) ?? [];
+          for (final dynamic raw in history) {
+            final Map<String, dynamic> json = Map<String, dynamic>.from(raw as Map);
+            json["pending"] = 0;
+            try {
+              await databaseService.insertMessageIntoDb(MessageModel.fromJson(json));
+            } catch (e) {
+              debugPrint("[Join] Nachricht konnte nicht gespeichert werden: $e");
+            }
+          }
+          if (history.isNotEmpty) {
+            messageProvider.loadAll();
+            chatProvider.loadChats();
+          }
+
           showAnimatedSnackbarGlobal(
             navigatorKey: navigatorKey,
             icon: Icons.check_circle_outline,
