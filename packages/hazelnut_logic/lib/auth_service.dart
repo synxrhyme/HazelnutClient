@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
@@ -67,8 +68,9 @@ class AuthService {
   bool _authenticated = false;
   set authenticated(bool value) => _authenticated = value;
 
-  void signUp(BuildContext context, String username) {
-    _sendRegistration(context, username);
+  /// false = kein FCM-Token, nichts gesendet (Server leitet die userId aus dem Token ab).
+  Future<bool> signUp(BuildContext context, String username) async {
+    return _sendRegistration(context, username);
   }
 
   Future<void> signIn() async {
@@ -89,8 +91,16 @@ class AuthService {
     ));
   }
 
-  Future<void> _sendRegistration(BuildContext context, String username) async {
+  Future<bool> _sendRegistration(BuildContext context, String username) async {
     String fcmToken = await secureStorageService.getToken("fcmToken");
+    if (fcmToken.isEmpty) {
+      // initFirebase hat beim Start evtl. keins bekommen (offline, GMS-Checkin) → einmal nachholen
+      try {
+        fcmToken = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 5)) ?? "";
+      } catch (_) {}
+      if (fcmToken.isEmpty) return false;
+      await secureStorageService.saveToken("fcmToken", fcmToken);
+    }
     final safeUsername = sanitizeRawInput(username, maxLength: 30);
 
     Map<String, dynamic> request = {
@@ -103,6 +113,7 @@ class AuthService {
     };
 
     webSocketService.sendRaw(jsonEncode(request));
+    return true;
   }
 
   Future<void> _refreshAndRetry(Map<String, dynamic>? action) async {    

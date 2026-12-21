@@ -17,6 +17,7 @@ class StatusCodes {
   // Registrierung
   static const int USERNAME_TAKEN = 5;
   static const int APP_ALREADY_REGISTERED = 6;
+  static const int FCM_TOKEN_MISSING = 7;
 
   // create_chat
   static const int CHAT_ALREADY_EXISTS = 100;

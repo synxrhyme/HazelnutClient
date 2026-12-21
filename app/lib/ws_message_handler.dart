@@ -17,7 +17,8 @@ import 'package:hazelnut_ui/snackbar_utils.dart';
 import 'package:hazelnut_ui/theme.dart';
 
 void onMessage(Map<String, dynamic> data) async {
-  debugPrint(data.toString());
+  // Nur Header + Code: der Body kann Auth-/Refresh-Token enthalten (registration_response, refresh_response)
+  debugPrint("[WS] ${data["header"]} statusCode=${data["statusCode"]}");
 
   final AppDependencies dependencies = container.read(appDependenciesProvider);
   final WebSocketService webSocketService = dependencies.webSocketService;
@@ -426,6 +427,20 @@ void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies depen
         color1: theme.warning.shade500!,
         color2: theme.warning.shade400!,
         title: "Diese App wurde\nschon registriert??", // How did this happen?
+        heightOffset: 50,
+      );
+
+      break;
+    }
+
+    case StatusCodes.FCM_TOKEN_MISSING: {
+      container.read(loadingServiceProvider).hide();
+      showAnimatedSnackbarGlobal(
+        navigatorKey: navigatorKey,
+        icon: Icons.error_outline_rounded,
+        color1: theme.warning.shade500!,
+        color2: theme.warning.shade400!,
+        title: "Push-Dienst nicht erreichbar,\nbitte später erneut versuchen",
         heightOffset: 50,
       );
 

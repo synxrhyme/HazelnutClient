@@ -14,7 +14,7 @@ class SetupPage3 extends ConsumerStatefulWidget {
 }
 
 class _SetupPage3State extends ConsumerState<SetupPage3> {
-  void _sendRegistration(BuildContext context) {
+  Future<void> _sendRegistration(BuildContext context) async {
     if (widget.username == "") {
       ref.read(appDependenciesProvider).webSocketBus.emit("SHOW_SNACKBAR", {
         "severity": "error",
@@ -33,8 +33,15 @@ class _SetupPage3State extends ConsumerState<SetupPage3> {
       return;
     }
 
-    ref.read(authServiceProvider).signUp(context, widget.username);
     ref.read(loadingServiceProvider).show();
+    final bool sent = await ref.read(authServiceProvider).signUp(context, widget.username);
+    if (!sent) {
+      ref.read(loadingServiceProvider).hide();
+      ref.read(appDependenciesProvider).webSocketBus.emit("SHOW_SNACKBAR", {
+        "severity": "error",
+        "title": "Push-Dienst nicht erreichbar, bitte später erneut versuchen",
+      });
+    }
   }
 
   @override
