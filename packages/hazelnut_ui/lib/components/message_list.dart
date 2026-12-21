@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/message_provider.dart';
 import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_ui/components/message_widget.dart';
@@ -36,6 +38,13 @@ class _MessageListState extends ConsumerState<MessageList> {
         itemCount: messages.length,
         itemBuilder: (context, index) {
           final MessageModel msg = messages[index];
+          // Älteste geladene Nachricht wird sichtbar (Liste ist reversed) → ältere Seite holen
+          if (index == messages.length - 1 && ref.read(messageProviderProvider).shouldFetchHistory(widget.chatId, msg.messageId)) {
+            ref.read(appDependenciesProvider).webSocketService.sendMessage(jsonEncode({
+              "header": "fetch_history",
+              "body":   {"chatId": widget.chatId, "beforeMessageId": msg.messageId, "limit": 50},
+            }));
+          }
           return MessageWidget(message: msg);
         },
         separatorBuilder: (context, index) {

@@ -21,6 +21,21 @@ class MessageProvider extends ChangeNotifier {
   final Map<int, List<MessageModel>> _messagesByChat = {};
   List<MessageModel> messagesForChat(int chatId) => _messagesByChat[chatId] ?? [];
 
+  // Verlauf-Paginierung: false, sobald der Server für den Chat hasMore=false meldet.
+  // Unbekannt = true (eine Anfrage zu viel liefert nur eine leere Seite).
+  final Map<int, bool> _historyHasMore = {};
+  final Map<int, String> _historyRequestedBefore = {};
+
+  void setHistoryHasMore(int chatId, bool hasMore) => _historyHasMore[chatId] = hasMore;
+
+  /// true, wenn für diese älteste Nachricht noch keine ältere Seite angefragt wurde.
+  bool shouldFetchHistory(int chatId, String oldestMessageId) {
+    if (_historyHasMore[chatId] == false) return false;
+    if (_historyRequestedBefore[chatId] == oldestMessageId) return false;
+    _historyRequestedBefore[chatId] = oldestMessageId;
+    return true;
+  }
+
   String? _userId;
   String? get userId => _userId;
 
@@ -39,6 +54,9 @@ class MessageProvider extends ChangeNotifier {
 
     for (ChatModel chat in chats) {
       final loaded = await databaseService.loadMessagesForChat(chat.chatId);
+      // DB liefert Einfügereihenfolge; nachgeladene ältere Seiten kämen sonst ans Ende.
+      // messageId ist UUIDv7 → String-Sortierung = zeitliche Reihenfolge.
+      loaded.sort((a, b) => a.messageId.compareTo(b.messageId));
       _messagesByChat[chat.chatId] = loaded;
     }
 

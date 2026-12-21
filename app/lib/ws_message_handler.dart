@@ -223,7 +223,9 @@ void onMessage(Map<String, dynamic> data) async {
             chatProvider.loadChats();
           }
 
-          // Bisheriger Verlauf des Chats; Duplikate ignoriert, keine Quittung (wir sind kein Empfänger)
+          // Neueste Seite des Verlaufs; Duplikate ignoriert, keine Quittung (wir sind kein Empfänger).
+          // Ältere Seiten holt MessageList per fetch_history beim Hochscrollen.
+          messageProvider.setHistoryHasMore(chatModel.chatId, data["body"]["hasMore"] == true);
           final List<dynamic> history = (data["body"]["messages"] as List<dynamic>?) ?? [];
           for (final dynamic raw in history) {
             final Map<String, dynamic> json = Map<String, dynamic>.from(raw as Map);
@@ -302,6 +304,28 @@ void onMessage(Map<String, dynamic> data) async {
 
     // Server meldet: ein neuer User ist einem Chat beigetreten, in dem wir Mitglied sind.
     // body: { chatId, chatName, user { userId, username, joinedTimestamp, lastSeen }, receiversList }
+    case "fetch_history_response": {
+      final int? chatId = data["body"]?["chatId"];
+      if (chatId == null) break;
+      if (data["statusCode"] != StatusCodes.SUCCESS) {
+        messageProvider.setHistoryHasMore(chatId, false); // Nicht-Mitglied/unbekannt: nicht weiter fragen
+        break;
+      }
+
+      messageProvider.setHistoryHasMore(chatId, data["body"]["hasMore"] == true);
+      for (final dynamic raw in (data["body"]["messages"] as List<dynamic>? ?? [])) {
+        final Map<String, dynamic> json = Map<String, dynamic>.from(raw as Map);
+        json["pending"] = 0;
+        try {
+          await databaseService.insertMessageIntoDb(MessageModel.fromJson(json));
+        } catch (e) {
+          debugPrint("[History] Nachricht konnte nicht gespeichert werden: $e");
+        }
+      }
+      messageProvider.loadAll();
+      break;
+    }
+
     case "chat_member_joined": {
       final Map<String, dynamic> body = Map<String, dynamic>.from(data["body"]);
       final int chatId = body["chatId"];

@@ -29,6 +29,9 @@ class StatusCodes {
   // new_message
   static const int MESSAGE_ID_TAKEN = 301;
 
+  // fetch_history (CHAT_NOT_FOUND = 200 wird mitbenutzt)
+  static const int NOT_CHAT_MEMBER = 400;
+
   /// Token-Probleme: per Refresh-Token einen neuen Auth-Token holen.
   static bool needsTokenRefresh(dynamic code) =>
       code == AUTH_TOKEN_EXPIRED || code == AUTH_TOKEN_INVALID;
