@@ -113,7 +113,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final theme = Theme.of(context).extension<CustomColors>()!;
     final FocusNode focusNode = FocusNode();
 
-    final List<ChatModel>  chats  = chatProvider.chats;
+    // watch statt initState-Referenz: loadChats() (z. B. chat_member_joined) baut neu, Drawer lädt Nutzer neu
+    final List<ChatModel>  chats  = ref.watch(chatProviderProvider).chats;
     // chatId ist die Server-ID, nicht der Listenindex
     final ChatModel?       chat   = chats.where((c) => c.chatId == widget.chatId).firstOrNull;
     if (chat == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
