@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hazelnut_ui/components/notification_icon.dart';
 
 class MyAppLifecycleHandler extends StatefulWidget {
   final Widget child;
@@ -19,6 +20,12 @@ class _MyAppLifecycleHandlerState extends State<MyAppLifecycleHandler> with Widg
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Zählerstände aus dem Hintergrund-Isolate anzeigen
+    if (state == AppLifecycleState.resumed) rebuildNotificationNumberTrigger.value++;
   }
 
   @override

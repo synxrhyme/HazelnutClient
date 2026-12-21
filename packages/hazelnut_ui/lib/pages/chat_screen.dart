@@ -11,6 +11,8 @@ import 'package:hazelnut_logic/util.dart';
 import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_ui/components/message_list.dart';
+import 'package:hazelnut_ui/components/notification_icon.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:hazelnut_ui/theme.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -44,7 +46,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     Future.microtask(() async {
       await messageProvider.loadAll();
-      //ChatNotifications().cancelChatNotifications(widget.chatId, true);
+      await preferencesService.setInt("chat_${widget.chatId}", 0);
+      rebuildNotificationNumberTrigger.value++;
+      await FlutterLocalNotificationsPlugin().cancel(widget.chatId);
     });
   }
 

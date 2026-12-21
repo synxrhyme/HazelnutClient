@@ -5,6 +5,7 @@ import "package:hazelnut/init_service.dart";
 import "package:hazelnut/life_cycle_handler.dart";
 import "package:hazelnut/route_observer.dart";
 import "package:flutter/material.dart";
+import "package:firebase_messaging/firebase_messaging.dart";
 import "package:hazelnut_logic/app_state_provider.dart";
 import "package:hazelnut/event_provider.dart";
 import "package:hazelnut_logic/loading_provider.dart";
@@ -17,13 +18,15 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 final GlobalKey<ScaffoldMessengerState> rootScaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 final routeObserver = GlobalRouteObserver();
-bool firebaseBackgroundInitialized = false;
 
 late final ProviderContainer container;
 
 Future<void> main() async {
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
+  // Einmal pro Engine registrieren, vor allem anderen; doppelte Starts verhindert das Plugin
+  // selbst (Log "duplicate background isolate" nach Neustart der Activity ist harmlos).
+  FirebaseMessaging.onBackgroundMessage(firebaseBackgroundMessageHandler);
   runApp(const _InitWrapper());
 
   WidgetsBinding.instance.addPostFrameCallback((_) {

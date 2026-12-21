@@ -78,10 +78,7 @@ class ChatNotifications {
     await preferencesService.reload();
     final String key = "chat_$chatId";
 
-    final int? prevCount = await preferencesService.getInt(key);
-    if (prevCount == null) return;
-    
-    final int newCount = prevCount + 1;
+    final int newCount = (await preferencesService.getInt(key) ?? 0) + 1;
     await preferencesService.setInt(key, newCount);
 
     rebuildNotificationNumberTrigger.value++;

@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut/deps.dart';
+import 'package:hazelnut/local_notifications.dart';
 import 'package:hazelnut/main.dart';
 import 'package:hazelnut/ws_message_handler.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
@@ -17,7 +18,6 @@ import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
 import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/navigation.dart';
-import 'package:hazelnut_ui/components/notification_icon.dart';
 import 'package:hazelnut_ui/pages/setup_page.dart';
 import 'package:hazelnut_ui/snackbar_utils.dart';
 import 'package:hazelnut_ui/theme.dart';
@@ -148,15 +148,9 @@ Future<void> firebaseBackgroundMessageHandler(RemoteMessage message) async {
   await prefsService.reload();
   final String key = "chat_$chatId";
 
-  final int? prevCount = await prefsService.getInt(key);
-  if (prevCount == null) {
-    debugPrint("First notification for chat $chatId, setting count to 1");
-    return;
-  }
-
-  final int newCount = prevCount + 1;
+  // Läuft in eigener Isolate: der Haupt-Isolate liest den Wert beim Fortsetzen per reload() neu.
+  final int newCount = (await prefsService.getInt(key) ?? 0) + 1;
   await prefsService.setInt(key, newCount);
-  rebuildNotificationNumberTrigger.value++;
 
   await flutterLocalNotificationsPlugin.show(
     chatId,
@@ -182,6 +176,9 @@ Future<void> initFirebase(SecureStorageService secureStorage) async {
     return;
   }
 
+  // Vordergrund-Pushes: Zähler hochzählen + lokale Notification (Hintergrund: firebaseBackgroundMessageHandler)
+  await ChatNotifications(container.read(appDependenciesProvider).prefsService).init();
+
   final FirebaseMessaging messaging = FirebaseMessaging.instance;
 
   try {
@@ -205,11 +202,6 @@ Future<void> initFirebase(SecureStorageService secureStorage) async {
     }
   } catch (e) {
     // Token-Abruf fehlgeschlagen – App läuft trotzdem weiter
-  }
-
-  if (!firebaseBackgroundInitialized) {
-    FirebaseMessaging.onBackgroundMessage(firebaseBackgroundMessageHandler);
-    firebaseBackgroundInitialized = true;
   }
 }
 

@@ -23,7 +23,8 @@ class _NotificationsReceivedIconState extends ConsumerState<NotificationsReceive
       valueListenable: rebuildNotificationNumberTrigger,
       builder: (context, _, __) {
         return FutureBuilder(
-          future: prefs.getInt("chat_${widget.chatId}"),
+          // reload(): der Hintergrund-Isolate schreibt am Cache dieses Isolates vorbei
+          future: prefs.reload().then((_) => prefs.getInt("chat_${widget.chatId}")),
           builder: (context, asyncSnapshot) {
             while (asyncSnapshot.connectionState == ConnectionState.waiting) {
               return SizedBox(
