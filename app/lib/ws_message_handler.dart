@@ -237,6 +237,7 @@ void onMessage(Map<String, dynamic> data) async {
             }
           }
           if (history.isNotEmpty) {
+            await markHistoryRead(dependencies.prefsService, chatModel.chatId, history);
             messageProvider.loadAll();
             chatProvider.loadChats();
           }
@@ -313,6 +314,7 @@ void onMessage(Map<String, dynamic> data) async {
       }
 
       messageProvider.setHistoryHasMore(chatId, data["body"]["hasMore"] == true);
+      await markHistoryRead(dependencies.prefsService, chatId, data["body"]["messages"] as List<dynamic>? ?? []);
       for (final dynamic raw in (data["body"]["messages"] as List<dynamic>? ?? [])) {
         final Map<String, dynamic> json = Map<String, dynamic>.from(raw as Map);
         json["pending"] = 0;
@@ -339,6 +341,19 @@ void onMessage(Map<String, dynamic> data) async {
       break;
     }
   }
+}
+
+/// Verlauf aus join_response/fetch_history gilt als gelesen: Lesemarke `read_<chatId>` (Basis von
+/// countUnread) auf den neuesten Zeitstempel der Seite anheben, nie senken. Live/Sync-Nachrichten
+/// danach sind neuer und zählen weiter als ungelesen.
+Future<void> markHistoryRead(PreferencesService prefs, int chatId, List<dynamic> messages) async {
+  String newest = "";
+  for (final dynamic m in messages) {
+    final String ts = (m["sentTimestamp"] ?? "").toString();
+    if (ts.compareTo(newest) > 0) newest = ts;
+  }
+  final String current = await prefs.getString("read_$chatId") ?? "";
+  if (newest.compareTo(current) > 0) await prefs.setString("read_$chatId", newest);
 }
 
 void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies dependencies) async {
