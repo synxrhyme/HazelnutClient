@@ -143,7 +143,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         leading: Padding(
           padding: const EdgeInsets.only(bottom: 5),
           child: IconButton(
-            icon: Icon(Icons.arrow_back_rounded, color: Colors.white),
+            icon: Icon(Icons.arrow_back_rounded, color: theme.text!),
             onPressed: () {
               Navigator.of(context).pop();
             },
@@ -178,7 +178,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           chat.chatName,
                           maxLines: 1,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: theme.text!,
                             fontFamily: "Space Grotesk",
                             fontSize: 17,
                             overflow: TextOverflow.ellipsis,
@@ -193,7 +193,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 builder: (context) => IconButton(
                   icon: const Icon(Icons.menu),
                   padding: EdgeInsets.only(right: 10, left: 10, top: 10, bottom: 10),
-                  color: Colors.white,
+                  color: theme.text!,
                   onPressed: () => Scaffold.of(context).openDrawer(),
                 ),
               ),
@@ -238,11 +238,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               focusNode: focusNode,
                               decoration: InputDecoration(
                                 hintText: "Nachricht schreiben...",
-                                hintStyle: TextStyle(color: Colors.white.withAlpha(120), fontSize: 15),
+                                hintStyle: TextStyle(color: theme.text!.withAlpha(120), fontSize: 15),
                                 border: InputBorder.none,
                               ),
-                              style: TextStyle(color: Colors.white, fontSize: 15),
-                              cursorColor: Colors.white,
+                              style: TextStyle(color: theme.text!, fontSize: 15),
+                              cursorColor: theme.text!,
                               maxLines: 1,
                               onTapOutside: (event) {
                                 focusNode.unfocus();
@@ -252,7 +252,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           IconButton(
                             icon: Icon(Icons.send_rounded),
                             onPressed: _sendMessage,
-                            color: Colors.white,
+                            color: theme.text!,
                           ),
                         ],
                       ),
@@ -296,13 +296,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.person_off_rounded, color: Colors.white, size: 40),
+                        Icon(Icons.person_off_rounded, color: theme.text!, size: 40),
                         SizedBox(height: 15),
                         Text(
                           "Du bist der einzige hier",
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: theme.text!,
                             fontFamily: "Space Grotesk",
                             fontSize: 15,
                           ),
@@ -347,7 +347,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                       Text(
                                         asyncSnapshot.data?[index].username ?? "Unbekannt",
                                         style: TextStyle(
-                                          color: Colors.white,
+                                          color: theme.text!,
                                           fontFamily: "Space Grotesk",
                                           fontSize: 16,
                                         ),
@@ -355,7 +355,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                       Text(
                                         asyncSnapshot.data?[index].online ?? false ? "Online" : "Offline",
                                         style: TextStyle(
-                                          color: Colors.white.withAlpha(200),
+                                          color: theme.text!.withAlpha(200),
                                           fontFamily: "Space Grotesk",
                                           fontSize: 10,
                                         ),
@@ -376,7 +376,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                             text: TextSpan(
                                               text: "Username:  ",
                                               style: TextStyle(
-                                                color: Colors.white,
+                                                color: theme.text!,
                                                 fontFamily: "Space Grotesk",
                                                 fontSize: 14,
                                               ),
@@ -384,7 +384,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                 TextSpan(
                                                   text: asyncSnapshot.data?[index].username,
                                                   style: TextStyle(
-                                                    color: Colors.white,
+                                                    color: theme.text!,
                                                     fontFamily: "Space Grotesk",
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 14,
@@ -399,7 +399,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                             text: TextSpan(
                                               text: "User-ID:  ",
                                               style: TextStyle(
-                                                color: Colors.white,
+                                                color: theme.text!,
                                                 fontFamily: "Space Grotesk",
                                                 fontSize: 14,
                                               ),
@@ -407,7 +407,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                 TextSpan(
                                                   text: asyncSnapshot.data?[index].userId,
                                                   style: TextStyle(
-                                                    color: Colors.white,
+                                                    color: theme.text!,
                                                     fontFamily: "Space Grotesk",
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 14,
@@ -421,7 +421,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                           child: RichText(
                                             text: TextSpan(
                                               style: TextStyle(
-                                                color: Colors.white,
+                                                color: theme.text!,
                                                 fontFamily: "Space Grotesk",
                                                 fontSize: 14,
                                               ),
@@ -431,20 +431,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                   text: " ${joinedDate.day.toString().padLeft(2, '0')}.${joinedDate.month.toString().padLeft(2, '0')}.${joinedDate.year}",
                                                   style: TextStyle(
                                                     fontWeight: FontWeight.bold,
-                                                    color: Colors.white,
+                                                    color: theme.text!,
                                                   ),
                                                 ),
                                                 TextSpan(
                                                   text: " um ",
                                                   style: TextStyle(
-                                                    color: Colors.white,
+                                                    color: theme.text!,
                                                   ),
                                                 ),
                                                 TextSpan(
                                                   text: "${joinedDate.hour.toString().padLeft(2, '0')}:${joinedDate.minute.toString().padLeft(2, '0')}",
                                                   style: TextStyle(
                                                     fontWeight: FontWeight.bold,
-                                                    color: Colors.white,
+                                                    color: theme.text!,
                                                   ),
                                                 )
                                               ],
@@ -456,7 +456,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                             text: TextSpan(
                                               text: "Online:  ",
                                               style: TextStyle(
-                                                color: Colors.white,
+                                                color: theme.text!,
                                                 fontFamily: "Space Grotesk",
                                                 fontSize: 14,
                                               ),
@@ -464,7 +464,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                 TextSpan(
                                                   text: asyncSnapshot.data?[index].online ?? false ? "Ja" : "Nein",
                                                   style: TextStyle(
-                                                    color: Colors.white,
+                                                    color: theme.text!,
                                                     fontFamily: "Space Grotesk",
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 14,
@@ -482,7 +482,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                     height: double.infinity,
                                     child: Icon(
                                       Icons.info_outline_rounded,
-                                      color: Colors.white.withAlpha(200),
+                                      color: theme.text!.withAlpha(200),
                                     )
                                   ),
                                 ),

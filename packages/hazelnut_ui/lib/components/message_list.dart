@@ -27,7 +27,7 @@ class _MessageListState extends ConsumerState<MessageList> {
         child: Text(
           "Keine Nachrichten",
           style: TextStyle(
-            color: Colors.white.withAlpha(180),
+            color: theme.text!.withAlpha(180),
             fontSize: 19, 
             fontFamily: "Space Grotesk",
             fontWeight: FontWeight.normal

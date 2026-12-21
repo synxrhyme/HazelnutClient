@@ -62,7 +62,7 @@ class _SetupPage2State extends ConsumerState<SetupPage2> {
   void onChange(String value) {
     bool newValid;
     int newRemainingSpace = 30;
-    Color newRemainingColor = Colors.white;
+    Color newRemainingColor = Theme.of(context).extension<CustomColors>()!.text!;
 
     if (value.isEmpty) {
       newValid = false;
@@ -103,7 +103,7 @@ class _SetupPage2State extends ConsumerState<SetupPage2> {
         Text(
           "Überleg dir einen guten Namen!",
           style: TextStyle(
-            color: Colors.white,
+            color: theme.text!,
             height: 1.8,
             fontSize: 19,
             fontFamily: "Space Grotesk",
@@ -120,7 +120,7 @@ class _SetupPage2State extends ConsumerState<SetupPage2> {
                   controller: widget.controller,
                   cursorColor: theme.accent.shade600,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: theme.text!,
                     fontSize: 16,
                     fontFamily: "IBM Sans",
                   ),

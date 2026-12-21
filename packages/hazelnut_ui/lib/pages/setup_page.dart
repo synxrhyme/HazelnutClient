@@ -127,7 +127,7 @@ class _SetupPage extends ConsumerState<SetupPage> {
                             borderRadius: BorderRadius.circular(5),
                             color: theme.neutral.shade300,
                           ),
-                          child: Text("zurück", style: TextStyle(fontFamily: "Space Grotesk", color: Colors.white))
+                          child: Text("zurück", style: TextStyle(fontFamily: "Space Grotesk", color: theme.text!))
                         ),
                       ),
                     ),  
@@ -162,7 +162,7 @@ class _SetupPage extends ConsumerState<SetupPage> {
                             borderRadius: BorderRadius.circular(5),
                             color: canGoNextPage ? theme.neutral.shade300 : theme.neutral.shade400,
                           ),
-                          child: Text("weiter", style: TextStyle(fontFamily: "Space Grotesk", color: canGoNextPage ? Colors.white : Colors.grey.shade500))
+                          child: Text("weiter", style: TextStyle(fontFamily: "Space Grotesk", color: canGoNextPage ? theme.text! : Colors.grey.shade500))
                         ),
                       ),
                     ),

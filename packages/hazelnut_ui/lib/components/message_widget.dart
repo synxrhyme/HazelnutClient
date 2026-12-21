@@ -66,7 +66,7 @@ class _MessageWidgetState extends ConsumerState<MessageWidget> {
                           sanitizeRawInput(widget.message.text, maxLength: 65535, forDisplay: true),
                           softWrap: true,
                           style: TextStyle(
-                            color: Colors.white.withAlpha(220),
+                            color: theme.text!.withAlpha(220),
                             fontFamily: "Space Grotesk",
                             fontSize: 15,
                             fontWeight: FontWeight.w600,

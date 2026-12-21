@@ -61,7 +61,7 @@ class _SetupPage3State extends ConsumerState<SetupPage3> {
           child: Text(
             "Fast fertig!\n\nKlicke auf 'Setup abschließen', um Hazelnut nutzen zu können!",
             style: TextStyle(
-              color: Colors.white,
+              color: theme.text!,
               height: 1.8,
               fontSize: 19,
               fontFamily: "Space Grotesk",

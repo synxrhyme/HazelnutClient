@@ -4,7 +4,9 @@ import "package:flutter/material.dart";
 // CustomShade
 //
 // Nullable Shades erlauben Color.lerp bei Theme-Animationen.
-// Konvention: shade200 = hellster Ton, shade800 = dunkelster Ton.
+// Neutral ist nach Rolle benannt, nicht nach Helligkeit: shade800 = Hintergrund,
+// shade700/600/500 = Flächen (layer 1–3), shade400/300/200 = Rahmen/Avatare.
+// Im Light Mode ist shade800 deshalb der hellste Ton.
 // ─────────────────────────────────────────────────────────────────────────────
 
 @immutable
@@ -56,6 +58,7 @@ class CustomColors extends ThemeExtension<CustomColors> {
     required this.basicChatColor,
     required this.basicProfileColor,
     required this.profileColors,
+    required this.text,
   });
 
   // Haselnuss-Grün – der einzige Farbakzent
@@ -78,6 +81,9 @@ class CustomColors extends ThemeExtension<CustomColors> {
   final Color? basicProfileColor;
   final List<Color>? profileColors;
 
+  // Vordergrund (Text/Icons) auf neutralen Flächen
+  final Color? text;
+
   @override
   CustomColors copyWith({
     CustomShade? accent,
@@ -90,6 +96,7 @@ class CustomColors extends ThemeExtension<CustomColors> {
     Color? basicChatColor,
     Color? basicProfileColor,
     List<Color>? profileColors,
+    Color? text,
   }) {
     return CustomColors(
       accent:            accent            ?? this.accent,
@@ -102,6 +109,7 @@ class CustomColors extends ThemeExtension<CustomColors> {
       basicChatColor:    basicChatColor    ?? this.basicChatColor,
       basicProfileColor: basicProfileColor ?? this.basicProfileColor,
       profileColors:     profileColors     ?? this.profileColors,
+      text:              text              ?? this.text,
     );
   }
 
@@ -123,7 +131,7 @@ class CustomColors extends ThemeExtension<CustomColors> {
 const _accentLight = CustomShade(
   shade200: Color(0xFFDDEFB2),
   shade300: Color(0xFFBCD97A),
-  shade400: Color(0xFF96BD42),
+  shade400: Color(0xFF557F17), // Akzent für Text/Icons, auf Weiß lesbar (96BD42 war zu hell)
   shade500: Color(0xFF628F1C), // primärer Akzent im Light Mode
   shade600: Color(0xFF4C6E15),
   shade700: Color(0xFF39530F),
@@ -142,13 +150,13 @@ const _accentDark = CustomShade(
 
 // Neutrals: reines Grau, kein Farbstich
 const _neutralLight = CustomShade(
-  shade200: Color(0xFFFFFFFF), // border 2
-  shade300: Color(0xFFF4F4F4), // border 1
-  shade400: Color(0xFFEAEAEA), // layer 4
-  shade500: Color(0xFFCCCCCC), // layer 3
-  shade600: Color(0xFFA0A0A0), // layer 2
-  shade700: Color(0xFF6A6A6A), // layer 1
-  shade800: Color(0xFF1A1A1A), // background
+  shade200: Color(0xFFBDBDBD), // border 3
+  shade300: Color(0xFFDCDCDC), // border 2
+  shade400: Color(0xFFE6E6E6), // border 1
+  shade500: Color(0xFFEFEFEF), // layer 3
+  shade600: Color(0xFFFFFFFF), // layer 2
+  shade700: Color(0xFFFBFBFB), // layer 1
+  shade800: Color(0xFFF3F3F3), // background
 );
 
 const _neutralDark = CustomShade(
@@ -227,7 +235,7 @@ final ThemeData lightMode = ThemeData(
   useMaterial3:             true,
   brightness:               Brightness.light,
   fontFamily:               'IBM Plex Sans',
-  scaffoldBackgroundColor:  const Color(0xFFF4F4F4),
+  scaffoldBackgroundColor:  const Color(0xFFF3F3F3),
   highlightColor:           Colors.transparent,
   splashColor:              const Color(0x0A628F1C),
 
@@ -259,14 +267,15 @@ final ThemeData lightMode = ThemeData(
 
       navbar: CustomShade(
         selected:   Color(0xFF628F1C), // accent.shade500
-        unselected: Color(0xFFA0A0A0), // neutral.shade600
-        background: Color(0xFFFFFFFF), // neutral.shade200
+        unselected: Color(0xFF8A8A8A),
+        background: Color(0xFFFFFFFF), // neutral.shade600
       ),
 
       basicChatColor:    Color(0xFF4C6E15),  // accent.shade600
       basicProfileColor: Color(0xFF2E6DB8),  // info.shade500
 
       profileColors: _profileColors,
+      text:          Color(0xFF1A1A1A),
     ),
   ],
 
@@ -437,6 +446,7 @@ final ThemeData darkMode = ThemeData(
       basicProfileColor: Color(0xFF5593DA),  // info.shade400
 
       profileColors: _profileColors,
+      text:          Colors.white,
     ),
   ],
 

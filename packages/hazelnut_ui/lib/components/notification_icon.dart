@@ -4,6 +4,7 @@ import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/auth_service.dart';
 import 'package:hazelnut_logic/message_provider.dart';
+import 'package:hazelnut_ui/theme.dart';
 
 final ValueNotifier<int> rebuildNotificationNumberTrigger = ValueNotifier(0);
 
@@ -42,7 +43,7 @@ class _NotificationsReceivedIconState extends ConsumerState<NotificationsReceive
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(1000),
-                    color: Colors.lightGreen.withAlpha(160)
+                    color: Theme.of(context).extension<CustomColors>()!.accent.shade500
                   ),
                   width: 27,
                   height: 27,
@@ -50,7 +51,7 @@ class _NotificationsReceivedIconState extends ConsumerState<NotificationsReceive
                     child: Text(
                       asyncSnapshot.data.toString(),
                       style: TextStyle(
-                        color: Colors.white.withAlpha(200),
+                        color: Colors.white,
                         fontSize: 14,
                         fontFamily: "Space Grotesk"
                       ),

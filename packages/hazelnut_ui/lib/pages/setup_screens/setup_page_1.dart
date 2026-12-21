@@ -65,7 +65,7 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
             Text(
               "Benachrichtigungen erhalten?",
               style: TextStyle(
-                color: Colors.white,
+                color: theme.text!,
                 fontFamily: "Space Grotesk",
                 fontSize: 19
               ),
@@ -75,7 +75,7 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
               "Hazelnut informiert dich über neue Nachrichten, auch wenn die App geschlossen ist.",
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white.withAlpha(150),
+                color: theme.text!.withAlpha(150),
                 fontFamily: "Space Grotesk",
                 fontSize: 15
               ),
@@ -92,7 +92,7 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
                         : theme.neutral.shade400,
                     foregroundColor: active == true
                         ? Colors.white
-                        : Colors.white.withAlpha(160),
+                        : theme.text!.withAlpha(160),
                   ),
                   child: Text("Ja"),
                 ),
@@ -104,7 +104,7 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
                         : theme.neutral.shade400,
                     foregroundColor: active == false
                         ? Colors.white
-                        : Colors.white.withAlpha(160),
+                        : theme.text!.withAlpha(160),
                   ),
                   child: Text("Nein"),
                 )

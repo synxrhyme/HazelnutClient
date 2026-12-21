@@ -67,7 +67,7 @@ class _ChatListOrPlaceholderState extends ConsumerState<ChatListOrPlaceholder> {
                         Text(
                           'Füge doch welche mit dem "+"-Button hinzu!',
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).primaryTextTheme.labelSmall?.copyWith(color: theme.info.shade200)
+                          style: Theme.of(context).primaryTextTheme.labelSmall?.copyWith(color: Theme.of(context).brightness == Brightness.dark ? theme.info.shade200 : theme.info.shade500)
                         ),
                       ],
                     ),
@@ -200,7 +200,7 @@ class _ChatListOrPlaceholderState extends ConsumerState<ChatListOrPlaceholder> {
                                   chats[index].chatName,
                                   maxLines: 1,
                                   style: TextStyle(
-                                    color: Colors.white.withAlpha(220),
+                                    color: theme.text!.withAlpha(220),
                                     fontFamily: "IBM Sans",
                                     fontSize: 16,
                                     fontWeight: FontWeight.w500,
@@ -213,7 +213,7 @@ class _ChatListOrPlaceholderState extends ConsumerState<ChatListOrPlaceholder> {
                                       : "Keine Nachrichten",
                                   maxLines: 1,
                                   style: TextStyle(
-                                    color: Colors.white.withAlpha(150),
+                                    color: theme.text!.withAlpha(150),
                                     fontFamily: "IBM Sans",
                                     fontSize: 13,
                                     fontWeight: FontWeight.w300,

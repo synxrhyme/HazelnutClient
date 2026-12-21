@@ -63,7 +63,7 @@ class _MainPage2State extends ConsumerState<MainPage2> {
                     TextField(
                       focusNode: chatNameFocusNode,
                       controller: chatNameController,
-                      style: TextStyle(color: Colors.white, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
+                      style: TextStyle(color: theme.text!, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: theme.neutral.shade500,
@@ -94,7 +94,7 @@ class _MainPage2State extends ConsumerState<MainPage2> {
                     TextField(
                       focusNode: chatAuthFocusNode,
                       controller: chatAuthController,
-                      style: TextStyle(color: Colors.white, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
+                      style: TextStyle(color: theme.text!, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: theme.neutral.shade500,

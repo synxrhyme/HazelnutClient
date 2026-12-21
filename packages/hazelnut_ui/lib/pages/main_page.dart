@@ -87,6 +87,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     currentIndex: selectedIndex,
                     onTap: onItemTapped,
                     backgroundColor: Colors.transparent,
+                    elevation: 0, // Default-Schatten lag im Light Mode als Grauschleier über der Leiste
                     selectedItemColor: theme.navbar.selected,
                     unselectedItemColor: theme.navbar.unselected,
                     selectedFontSize: 14,

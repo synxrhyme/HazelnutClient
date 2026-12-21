@@ -56,7 +56,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                 TextField(
                   focusNode: chatNameFocusNode,
                   controller: chatNameController,
-                  style: TextStyle(color: Colors.white, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
+                  style: TextStyle(color: theme.text!, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: theme.neutral.shade500,
@@ -78,7 +78,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                     ),
                     icon: Icon(Icons.tag_rounded, color: theme.info.shade400)
                   ),
-                  cursorColor: Colors.white,
+                  cursorColor: theme.text!,
                   onTapOutside: (event) {
                     chatNameFocusNode.unfocus();
                   },
@@ -87,7 +87,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                 TextField(
                   focusNode: chatAuthFocusNode,
                   controller: chatAuthController,
-                  style: TextStyle(color: Colors.white, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
+                  style: TextStyle(color: theme.text!, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: theme.neutral.shade500,
@@ -109,7 +109,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                     ),
                     icon: Icon(Icons.key_rounded, color: theme.info.shade400)
                   ),
-                  cursorColor: Colors.white,
+                  cursorColor: theme.text!,
                   onTapOutside: (event) {
                     chatAuthFocusNode.unfocus();
                   },
