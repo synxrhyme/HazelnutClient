@@ -84,6 +84,18 @@ void onMessage(Map<String, dynamic> data) async {
     case "sync_messages_response": {
       if (data["statusCode"] != StatusCodes.SUCCESS) break;
 
+      // Mitglieder nachziehen, die beigetreten sind, während wir offline waren (nur ergänzen)
+      final List<dynamic> chats = (data["body"]?["chats"] as List<dynamic>?) ?? [];
+      final ownUserId = container.read(authServiceProvider).userId;
+      for (final dynamic chat in chats) {
+        final int chatId = chat["chatId"];
+        for (final dynamic rawUser in (chat["users"] as List<dynamic>? ?? [])) {
+          final UserModel user = UserModel.fromJson(Map<String, dynamic>.from(rawUser as Map));
+          if (user.userId != ownUserId) await databaseService.addUserToChat(chatId, user);
+        }
+      }
+      if (chats.isNotEmpty) chatProvider.loadChats();
+
       final List<dynamic> messages = (data["body"]?["messages"] as List<dynamic>?) ?? [];
       if (messages.isEmpty) break;
 
