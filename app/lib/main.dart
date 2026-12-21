@@ -87,6 +87,7 @@ class _InitWrapperState extends State<_InitWrapper> {
             theme:     lightMode,
             darkTheme: darkMode,
             themeMode: ThemeMode.system,
+            scrollBehavior: const _BounceScrollBehavior(),
             home: MyAppLifecycleHandler(child: const HazelnutApp()),
             builder: (context, child) {
               return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -152,4 +153,16 @@ class _LoadingScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Kein Android-Stretch: Listen lassen sich wie auf iOS über den Rand ziehen (leere Fläche) und federn zurück.
+class _BounceScrollBehavior extends MaterialScrollBehavior {
+  const _BounceScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 }
