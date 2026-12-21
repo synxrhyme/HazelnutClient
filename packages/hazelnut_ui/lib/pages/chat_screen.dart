@@ -114,7 +114,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final FocusNode focusNode = FocusNode();
 
     final List<ChatModel>  chats  = chatProvider.chats;
-    final ChatModel        chat   = chats[widget.chatId];
+    // chatId ist die Server-ID, nicht der Listenindex
+    final ChatModel?       chat   = chats.where((c) => c.chatId == widget.chatId).firstOrNull;
+    if (chat == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
