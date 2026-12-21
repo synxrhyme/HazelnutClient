@@ -40,6 +40,7 @@ class WebSocketService {
   bool _connecting  = false;
 
   bool get isConnected => _connected;
+  bool get isAuthReady => _authReady;
 
   // Zwei getrennte Queues: Raw-Nachrichten bekommen nie Auth-Header,
   // Auth-Nachrichten immer – sie dürfen nicht vermischt werden.

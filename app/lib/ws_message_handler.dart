@@ -335,6 +335,15 @@ void onMessage(Map<String, dynamic> data) async {
       break;
     }
 
+    case "delete_account_response": {
+      // Fehler 1–4 sind oben zentral behandelt; hier bleibt nur SUCCESS.
+      loader.hide();
+      if (statusCode == StatusCodes.SUCCESS) {
+        await container.read(authServiceProvider).signOut(message: "Konto gelöscht");
+      }
+      break;
+    }
+
     case "chat_member_joined": {
       final Map<String, dynamic> body = Map<String, dynamic>.from(data["body"]);
       final int chatId = body["chatId"];

@@ -143,7 +143,7 @@ class AuthService {
 
   void appendCredentials() {} // append credentials to message, used in websocket service
 
-  Future<void> signOut() async {
+  Future<void> signOut({String? message}) async {
     userId = null;
 
     secureStorageService.deleteToken("username");
@@ -158,8 +158,8 @@ class AuthService {
     webSocketBus.emit('USER_SIGNED_OUT', {});
 
     webSocketBus.emit("SHOW_SNACKBAR", {
-      "severity": "error",
-      "title": "Abgemeldet. Der User ist unbekannt oder nicht mehr gültig.",
+      "severity": message == null ? "error" : "success",
+      "title": message ?? "Abgemeldet. Der User ist unbekannt oder nicht mehr gültig.",
     });
   }
 
