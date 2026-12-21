@@ -94,6 +94,8 @@ class WebSocketService {
   // userId aus dem SecureStorage an bevor verschlüsselt wird.
   Future<void> sendMessage(String raw) async {
     if (!_connected || !_transportReady || !_authReady || _forceClosed) {
+      // new_message nicht queuen: liegt als pending in msg.db und wird beim Flush von dort gesendet
+      if (jsonDecode(raw)["header"] == "new_message") return;
       if (!_authQueue.contains(raw)) _authQueue.addLast(raw);
       return;
     }

@@ -46,10 +46,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     Future.microtask(() async {
       await messageProvider.loadAll();
+      await _markRead();
       await preferencesService.setInt("chat_${widget.chatId}", 0);
       rebuildNotificationNumberTrigger.value++;
       await FlutterLocalNotificationsPlugin().cancel(widget.chatId);
     });
+  }
+
+  Future<void> _markRead() async {
+    await preferencesService.setString("read_${widget.chatId}", DateTime.now().toUtc().toIso8601String());
+    rebuildNotificationNumberTrigger.value++;
+  }
+
+  @override
+  void dispose() {
+    _markRead(); // auch beim Verlassen: im offenen Chat angekommene Nachrichten gelten als gelesen
+    super.dispose();
   }
 
   @override

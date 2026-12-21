@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
+import 'package:hazelnut_logic/auth_service.dart';
+import 'package:hazelnut_logic/message_provider.dart';
 
 final ValueNotifier<int> rebuildNotificationNumberTrigger = ValueNotifier(0);
 
@@ -18,13 +20,15 @@ class _NotificationsReceivedIconState extends ConsumerState<NotificationsReceive
   Widget build(BuildContext context) {
     final dependencies = ref.read(appDependenciesProvider);
     final PreferencesService prefs = dependencies.prefsService;
+    ref.watch(messageProviderProvider); // neu laden, wenn Nachrichten dazukommen
+    final String ownUserId = ref.read(authServiceProvider).userId ?? "";
 
     return ValueListenableBuilder(
       valueListenable: rebuildNotificationNumberTrigger,
       builder: (context, _, __) {
         return FutureBuilder(
-          // reload(): der Hintergrund-Isolate schreibt am Cache dieses Isolates vorbei
-          future: prefs.reload().then((_) => prefs.getInt("chat_${widget.chatId}")),
+          future: prefs.getString("read_${widget.chatId}").then((since) =>
+              dependencies.databaseService.countUnread(widget.chatId, ownUserId, since ?? "")),
           builder: (context, asyncSnapshot) {
             while (asyncSnapshot.connectionState == ConnectionState.waiting) {
               return SizedBox(

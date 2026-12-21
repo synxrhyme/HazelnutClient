@@ -89,6 +89,10 @@ void onMessage(Map<String, dynamic> data) async {
       final ownUserId = container.read(authServiceProvider).userId;
       for (final dynamic chat in chats) {
         final int chatId = chat["chatId"];
+        // Chats, die lokal fehlen (selbst erstellt, Neuinstallation), anlegen
+        if (chat["chatName"] != null) {
+          await databaseService.insertChatIntoDb(ChatModel.fromJson(Map<String, dynamic>.from(chat as Map)));
+        }
         for (final dynamic rawUser in (chat["users"] as List<dynamic>? ?? [])) {
           final UserModel user = UserModel.fromJson(Map<String, dynamic>.from(rawUser as Map));
           if (user.userId != ownUserId) await databaseService.addUserToChat(chatId, user);
@@ -147,6 +151,9 @@ void onMessage(Map<String, dynamic> data) async {
         }
 
         case StatusCodes.SUCCESS: {
+          // Ersteller ist serverseitig Mitglied → Chat sofort lokal anlegen
+          await databaseService.insertChatIntoDb(ChatModel.fromJson(Map<String, dynamic>.from(data["body"] as Map)));
+          chatProvider.loadChats();
           showAnimatedSnackbarGlobal(
             navigatorKey: navigatorKey,
             icon: Icons.check_circle_outline_rounded,
@@ -270,10 +277,9 @@ void onMessage(Map<String, dynamic> data) async {
         }
 
         case StatusCodes.MESSAGE_ID_TAKEN: {
-          //await databaseService.markMessageSent(data["body"]["uId"], data["body"]["newMessageId"]);
-          //debugPrint("Message sent successfully, updating local database and refreshing message list");
-          //messageProvider.loadAll();
-          //break;
+          await databaseService.replaceMessageId(data["body"]["oldMessageId"], data["body"]["newMessageId"]);
+          messageProvider.loadAll();
+          break;
         }
       }
 

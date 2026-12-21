@@ -97,7 +97,8 @@ class DatabaseService {
   }
 
   Future<void> insertChatIntoDb(ChatModel chat) async {
-    await chatDb.insert('chats', chat.exportJson());
+    // ignore: Chat kann per Erstellung, Beitritt und Sync mehrfach ankommen
+    await chatDb.insert('chats', chat.exportJson(), conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   Future<void> insertMessageIntoDb(MessageModel message) async {
@@ -172,6 +173,20 @@ class DatabaseService {
     return List<UserModel>.generate(maps.length, (i) {
       return UserModel.fromJson(maps[i]);
     });
+  }
+
+  // Server hat die ID vergeben (MESSAGE_ID_TAKEN): lokale Nachricht umbenennen und als gesendet markieren
+  Future<void> replaceMessageId(String oldId, String newId) async {
+    await messageDb.update("messages", {"messageId": newId, "pending": 0}, where: "messageId = ?", whereArgs: [oldId]);
+  }
+
+  // Ungelesen = fremde Nachrichten nach dem letzten Öffnen des Chats (ISO-UTC-Strings sind lexikografisch sortierbar)
+  Future<int> countUnread(int chatId, String ownUserId, String readSince) async {
+    final rows = await messageDb.rawQuery(
+      "SELECT COUNT(*) AS c FROM messages WHERE chatId = ? AND senderId != ? AND sentTimestamp > ?",
+      [chatId, ownUserId, readSince],
+    );
+    return (rows.first["c"] as int?) ?? 0;
   }
 
   Future<List<MessageModel>?> getPendingMessages() async {
