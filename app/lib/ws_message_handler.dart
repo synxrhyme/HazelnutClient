@@ -78,8 +78,45 @@ void onMessage(Map<String, dynamic> data) async {
   switch (data["header"]) {
     case "registration_response": handleRegistrationResponse(data, dependencies);
 
+    // Antwort auf sync_messages (wird nach jedem erfolgreichen Login gesendet):
+    // alle Nachrichten, die der Server für uns noch als "nicht empfangen" führt.
+    // body.messages: [{ messageId, chatId, senderId, senderName, text, sentTimestamp }]
     case "sync_messages_response": {
-      // still todo
+      if (data["statusCode"] != StatusCodes.SUCCESS) break;
+
+      final List<dynamic> messages = (data["body"]?["messages"] as List<dynamic>?) ?? [];
+      if (messages.isEmpty) break;
+
+      final List<String> receivedIds = [];
+
+      for (final dynamic raw in messages) {
+        final Map<String, dynamic> json = Map<String, dynamic>.from(raw as Map);
+        json.remove("receivers");
+        json.remove("_id");
+        json["pending"] = 0;
+
+        try {
+          final MessageModel message = MessageModel.fromJson(json);
+          // Duplikate (z. B. schon per broadcast_message erhalten) werden ignoriert
+          await databaseService.insertMessageIntoDb(message);
+          receivedIds.add(message.messageId);
+        } catch (e) {
+          debugPrint("[Sync] Nachricht konnte nicht gespeichert werden: $e");
+        }
+      }
+
+      messageProvider.loadAll();
+      chatProvider.loadChats();
+
+      // Gesammelt quittieren, damit der Server sie beim nächsten Sync nicht erneut liefert
+      if (receivedIds.isNotEmpty) {
+        webSocketService.sendMessage(jsonEncode({
+          "header": "received_message",
+          "body":   { "messageIds": receivedIds },
+        }));
+      }
+
+      break;
     }
 
     case "chat_creation_response": {

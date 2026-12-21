@@ -101,7 +101,8 @@ class DatabaseService {
   }
 
   Future<void> insertMessageIntoDb(MessageModel message) async {
-    await messageDb.insert('messages', message.exportJson());
+    // ignore: dieselbe Nachricht kann per broadcast_message und per sync_messages kommen
+    await messageDb.insert('messages', message.exportJson(), conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   Future<void> insertUserIntoDb(UserModel user) async {

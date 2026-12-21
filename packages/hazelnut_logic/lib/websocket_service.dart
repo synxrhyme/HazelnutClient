@@ -233,6 +233,9 @@ class WebSocketService {
         if (statusCode == StatusCodes.SUCCESS) {
           authReady = true;
           webSocketBus.emit("AUTHENTICATED", {});
+
+          // Verpasste Nachrichten nachholen (Antwort: sync_messages_response in onMessage)
+          sendMessage(jsonEncode({ "header": "sync_messages", "body": {} }));
         }
 
         else if (statusCode == StatusCodes.AUTH_USER_NOT_FOUND) {
