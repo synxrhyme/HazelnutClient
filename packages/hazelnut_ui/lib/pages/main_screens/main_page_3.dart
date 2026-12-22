@@ -113,7 +113,7 @@ class _MainPage3State extends ConsumerState<MainPage3> {
     final valueStyle = TextStyle(
       color: theme.text,
       fontSize: 16,
-      fontFamily: "Space Grotesk",
+      fontFamily: "Manrope",
     );
 
     return Scaffold(

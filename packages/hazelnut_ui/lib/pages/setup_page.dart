@@ -110,13 +110,13 @@ class _SetupPage extends ConsumerState<SetupPage> {
                 children: [
                   onFirstPage ?
             
-                    SizedBox(width: 90)
+                    SizedBox(width: 100)
             
                     :
             
                     SizedBox(
-                      width: 90,
-                      height: 35,
+                      width: 100,
+                      height: 44,
                       child: GestureDetector(
                         onTap: () => {
                           pageController.previousPage(duration: Duration(milliseconds: 250), curve: Curves.easeOut),
@@ -124,10 +124,10 @@ class _SetupPage extends ConsumerState<SetupPage> {
                         child: Container(
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(5),
-                            color: theme.neutral.shade300,
+                            borderRadius: BorderRadius.circular(16),
+                            color: theme.neutral.shade400,
                           ),
-                          child: Text("zurück", style: TextStyle(fontFamily: "Space Grotesk", color: theme.text!))
+                          child: Text("Zurück", style: TextStyle(fontWeight: FontWeight.w600, color: theme.text!))
                         ),
                       ),
                     ),  
@@ -136,20 +136,22 @@ class _SetupPage extends ConsumerState<SetupPage> {
                     controller: pageController,
                     count: 3,
                     effect: ExpandingDotsEffect(
-                      dotColor:       theme.accent.shade700!,
-                      activeDotColor: theme.accent.shade600!,
+                      dotColor:       theme.neutral.shade200!,
+                      activeDotColor: theme.accent.shade400!,
+                      dotHeight: 8,
+                      dotWidth: 8,
                     ),  
                   ),
             
                   onLastPage ?
             
-                    SizedBox(width: 90)
+                    SizedBox(width: 100)
             
                     :
             
                     SizedBox(
-                      width: 90,
-                      height: 35,
+                      width: 100,
+                      height: 44,
                       child: GestureDetector(
                         onTap: canGoNextPage ? () {
                           if (_index == 2) secureStorage.saveToken("username", username);
@@ -159,10 +161,10 @@ class _SetupPage extends ConsumerState<SetupPage> {
                           alignment: Alignment.center,
                           padding: EdgeInsets.only(top: 5, right: 10, bottom: 5, left: 10),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(5),
-                            color: canGoNextPage ? theme.neutral.shade300 : theme.neutral.shade400,
+                            borderRadius: BorderRadius.circular(16),
+                            color: canGoNextPage ? theme.accent.shade500 : theme.neutral.shade400,
                           ),
-                          child: Text("weiter", style: TextStyle(fontFamily: "Space Grotesk", color: canGoNextPage ? theme.text! : Colors.grey.shade500))
+                          child: Text("Weiter", style: TextStyle(fontWeight: FontWeight.w600, color: canGoNextPage ? theme.onAccent : theme.muted))
                         ),
                       ),
                     ),

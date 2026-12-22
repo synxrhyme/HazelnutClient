@@ -56,7 +56,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                 TextField(
                   focusNode: chatNameFocusNode,
                   controller: chatNameController,
-                  style: TextStyle(color: theme.text!, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
+                  style: TextStyle(color: theme.text!, fontFamily: "Manrope", fontWeight: FontWeight.w500),
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: theme.neutral.shade500,
@@ -76,7 +76,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                       borderRadius: BorderRadius.circular(6),
                       borderSide: BorderSide.none,
                     ),
-                    icon: Icon(Icons.tag_rounded, color: theme.info.shade400)
+                    icon: Icon(Icons.tag_rounded, color: theme.muted)
                   ),
                   cursorColor: theme.text!,
                   onTapOutside: (event) {
@@ -87,7 +87,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                 TextField(
                   focusNode: chatAuthFocusNode,
                   controller: chatAuthController,
-                  style: TextStyle(color: theme.text!, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
+                  style: TextStyle(color: theme.text!, fontFamily: "Manrope", fontWeight: FontWeight.w500),
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: theme.neutral.shade500,
@@ -107,7 +107,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                       borderRadius: BorderRadius.circular(6),
                       borderSide: BorderSide.none,
                     ),
-                    icon: Icon(Icons.key_rounded, color: theme.info.shade400)
+                    icon: Icon(Icons.key_rounded, color: theme.muted)
                   ),
                   cursorColor: theme.text!,
                   onTapOutside: (event) {
@@ -123,7 +123,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                   child: ElevatedButton(
                     onPressed: () async { await addChat(theme); },
                     style: ButtonStyle(
-                      backgroundColor: WidgetStatePropertyAll(theme.neutral.shade500),
+                      backgroundColor: WidgetStatePropertyAll(theme.accent.shade500),
                       shape:           WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
                       shadowColor:     WidgetStatePropertyAll(Colors.transparent),
                       overlayColor:    WidgetStateProperty.resolveWith<Color?>(
@@ -135,7 +135,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
                                         },
                       ),
                     ),
-                    child: Text("Chat beitreten", style: TextStyle(color: theme.info.shade400, fontFamily: "IBM Sans", fontWeight: FontWeight.w500)),
+                    child: Text("Chat beitreten", style: TextStyle(color: theme.onAccent, fontWeight: FontWeight.w600)),
                   ),
                 ),
               ],

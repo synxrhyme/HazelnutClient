@@ -32,31 +32,23 @@ class _NotificationsReceivedIconState extends ConsumerState<NotificationsReceive
               dependencies.databaseService.countUnread(widget.chatId, ownUserId, since ?? "")),
           builder: (context, asyncSnapshot) {
             while (asyncSnapshot.connectionState == ConnectionState.waiting) {
-              return SizedBox(
-                width: 30,
-                height: 30,
-              );
+              return const SizedBox(height: 22);
             }
 
             if (asyncSnapshot.data != null && asyncSnapshot.data != 0) {
-              return Center(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(1000),
-                    color: Theme.of(context).extension<CustomColors>()!.accent.shade500
-                  ),
-                  width: 27,
-                  height: 27,
-                  child: Center(
-                    child: Text(
-                      asyncSnapshot.data.toString(),
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontFamily: "Space Grotesk"
-                      ),
-                    ),
-                  ),
+              final c = Theme.of(context).extension<CustomColors>()!;
+              return Container(
+                constraints: const BoxConstraints(minWidth: 22),
+                height: 22,
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(11),
+                  color: c.accent.shade400,
+                ),
+                child: Text(
+                  asyncSnapshot.data.toString(),
+                  style: TextStyle(color: c.neutral.shade800, fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               );
             }

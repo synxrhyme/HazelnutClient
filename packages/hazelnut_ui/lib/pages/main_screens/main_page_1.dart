@@ -25,7 +25,17 @@ class _MainPage1State extends ConsumerState<MainPage1> {
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      appBar: StandardAppBar(theme: theme, title: "Hazelnut Messenger", leading: null),
+      appBar: StandardAppBar(
+        theme: theme,
+        title: "Chats",
+        leading: null,
+        trailing: IconButton(
+          tooltip: "Chat beitreten",
+          onPressed: () => showJoinChatSheet(context),
+          style: IconButton.styleFrom(backgroundColor: theme.neutral.shade400, minimumSize: const Size(44, 44)),
+          icon: Icon(Icons.add_rounded, color: theme.text),
+        ),
+      ),
       backgroundColor: Colors.transparent,
       body: ChatListOrPlaceholder(),
     );

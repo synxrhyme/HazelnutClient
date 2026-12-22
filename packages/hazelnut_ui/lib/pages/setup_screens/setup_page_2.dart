@@ -26,7 +26,7 @@ class _SetupPage2State extends ConsumerState<SetupPage2> {
 
   // Anstatt setState → ValueNotifier für Counter
   final ValueNotifier<int> remainingSpace = ValueNotifier(30);
-  final ValueNotifier<Color> remainingColor = ValueNotifier(Colors.blue);
+  final ValueNotifier<Color> remainingColor = ValueNotifier(Colors.grey);
 
   bool valid = false;
   String username = "";
@@ -105,8 +105,9 @@ class _SetupPage2State extends ConsumerState<SetupPage2> {
           style: TextStyle(
             color: theme.text!,
             height: 1.8,
-            fontSize: 19,
-            fontFamily: "Space Grotesk",
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            fontFamily: "Manrope",
           ),
         ),
         Container(
@@ -118,11 +119,11 @@ class _SetupPage2State extends ConsumerState<SetupPage2> {
                 child: TextField(
                   focusNode: _focusNode,
                   controller: widget.controller,
-                  cursorColor: theme.accent.shade600,
+                  cursorColor: theme.text,
                   style: TextStyle(
                     color: theme.text!,
                     fontSize: 16,
-                    fontFamily: "IBM Sans",
+                    fontFamily: "Manrope",
                   ),
                   decoration: InputDecoration(
                     filled: true,
@@ -138,7 +139,7 @@ class _SetupPage2State extends ConsumerState<SetupPage2> {
                       borderRadius: BorderRadius.circular(5),
                       borderSide: BorderSide(
                         width: 1.5,
-                        color: theme.accent.shade600!, // Farbe wenn fokussiert
+                        color: theme.text!, // Farbe wenn fokussiert
                       ),
                     ),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
@@ -162,7 +163,7 @@ class _SetupPage2State extends ConsumerState<SetupPage2> {
                           space.toString(),
                           style: TextStyle(
                             color: color,
-                            fontFamily: "Space Grotesk",
+                            fontFamily: "Manrope",
                             fontSize: 15,
                           ),
                         );

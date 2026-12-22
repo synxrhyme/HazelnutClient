@@ -39,7 +39,7 @@ class _MainPage2State extends ConsumerState<MainPage2> {
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      appBar: StandardAppBar(theme: theme, title: "Chatrooms erstellen", leading: null),
+      appBar: StandardAppBar(theme: theme, title: "Chat erstellen", leading: null),
       backgroundColor: Colors.transparent,
       body: Align(
         alignment: AlignmentGeometry.xy(0, -0.4),
@@ -63,8 +63,9 @@ class _MainPage2State extends ConsumerState<MainPage2> {
                     TextField(
                       focusNode: chatNameFocusNode,
                       controller: chatNameController,
-                      style: TextStyle(color: theme.text!, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
+                      style: TextStyle(color: theme.text!, fontFamily: "Manrope", fontWeight: FontWeight.w500),
                       decoration: InputDecoration(
+                        hintText: 'Chatname',
                         filled: true,
                         fillColor: theme.neutral.shade500,
                         border: OutlineInputBorder(
@@ -83,9 +84,9 @@ class _MainPage2State extends ConsumerState<MainPage2> {
                           borderRadius: BorderRadius.circular(6),
                           borderSide: BorderSide.none,
                         ),
-                        icon: Icon(Icons.tag_rounded, color: theme.info.shade400)
+                        icon: Icon(Icons.tag_rounded, color: theme.muted)
                       ),
-                      cursorColor: theme.info.shade400,
+                      cursorColor: theme.text,
                       onTapOutside: (event) {
                         chatNameFocusNode.unfocus();
                       },
@@ -94,8 +95,9 @@ class _MainPage2State extends ConsumerState<MainPage2> {
                     TextField(
                       focusNode: chatAuthFocusNode,
                       controller: chatAuthController,
-                      style: TextStyle(color: theme.text!, fontFamily: "IBM Sans", fontWeight: FontWeight.w500),
+                      style: TextStyle(color: theme.text!, fontFamily: "Manrope", fontWeight: FontWeight.w500),
                       decoration: InputDecoration(
+                        hintText: 'Passwort',
                         filled: true,
                         fillColor: theme.neutral.shade500,
                         border: OutlineInputBorder(
@@ -113,9 +115,9 @@ class _MainPage2State extends ConsumerState<MainPage2> {
                           borderRadius: BorderRadius.circular(6),
                           borderSide: BorderSide.none,
                         ),
-                        icon: Icon(Icons.key_rounded, color: theme.info.shade400)
+                        icon: Icon(Icons.key_rounded, color: theme.muted)
                       ),
-                      cursorColor: theme.info.shade400,
+                      cursorColor: theme.text,
                       onTapOutside: (event) {
                         chatAuthFocusNode.unfocus();
                       },
@@ -131,7 +133,7 @@ class _MainPage2State extends ConsumerState<MainPage2> {
                           await createChatRoom(theme);
                         },
                         style: ButtonStyle(
-                          backgroundColor: WidgetStatePropertyAll(theme.neutral.shade500),
+                          backgroundColor: WidgetStatePropertyAll(theme.accent.shade500),
                           shape:           WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
                           shadowColor:     WidgetStatePropertyAll(Colors.transparent),
                           overlayColor:    WidgetStateProperty.resolveWith<Color?>(
@@ -143,7 +145,7 @@ class _MainPage2State extends ConsumerState<MainPage2> {
                                             },
                           ),
                         ),
-                        child: Text("Chatroom erstellen", style: TextStyle(color: theme.info.shade400, fontFamily: "IBM Sans", fontWeight: FontWeight.w500)),
+                        child: Text("Chatroom erstellen", style: TextStyle(color: theme.onAccent, fontWeight: FontWeight.w600)),
                       ),
                     ),
                   ],

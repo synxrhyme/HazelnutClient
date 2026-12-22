@@ -7,8 +7,23 @@ import 'package:hazelnut_logic/util.dart';
 import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_ui/components/notification_icon.dart';
 import 'package:hazelnut_ui/components/join_chat_modal_sheet.dart';
+import 'package:hazelnut_ui/format.dart';
 import 'package:hazelnut_ui/pages/chat_screen.dart';
 import 'package:hazelnut_ui/theme.dart';
+
+/// Öffnet das Sheet zum Beitreten eines Chats.
+void showJoinChatSheet(BuildContext context) {
+  showModalBottomSheet(
+    isDismissible: true,
+    isScrollControlled: true,
+    context: context,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: JoinChatModal(),
+    ),
+  );
+}
 
 class ChatListOrPlaceholder extends ConsumerStatefulWidget {
   const ChatListOrPlaceholder({super.key});
@@ -18,234 +33,138 @@ class ChatListOrPlaceholder extends ConsumerStatefulWidget {
 }
 
 class _ChatListOrPlaceholderState extends ConsumerState<ChatListOrPlaceholder> {
+  String query = "";
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).extension<CustomColors>()!;
     final String userId = ref.read(authServiceProvider).userId ?? "";
-    final List<ChatModel> chats = ref.watch(chatProviderProvider).chats;
+    final List<ChatModel> allChats = ref.watch(chatProviderProvider).chats;
+    final messages = ref.watch(messageProviderProvider);
+    final q = query.trim().toLowerCase();
+    final chats = q.isEmpty ? allChats : allChats.where((c) => c.chatName.toLowerCase().contains(q)).toList();
 
-    return Container(
-      color: Colors.transparent,
-      child: chats.isEmpty ?
-          
-        Container(
-          alignment: Alignment(0, -0.5),
-          margin: EdgeInsets.only(bottom: 100),
+    if (allChats.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 320,
-                height: 155,
-                decoration: BoxDecoration(
-                  color: theme.neutral.shade600,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                padding: EdgeInsets.only(
-                  top: 15,
-                  bottom: 20,
-                  left: 20,
-                  right: 20,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      color: theme.info.shade400,
-                      size: 26,
-                    ),
-                    SizedBox(height: 20),
-                    Column(
-                      children: [
-                        Text(
-                          'Du hast noch keine Chats.',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).primaryTextTheme.labelLarge?.copyWith(color: theme.info.shade400)
-                        ),
-                        SizedBox(height: 10),
-                        Text(
-                          'Füge doch welche mit dem "+"-Button hinzu!',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).primaryTextTheme.labelSmall?.copyWith(color: Theme.of(context).brightness == Brightness.dark ? theme.info.shade200 : theme.info.shade500)
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              Icon(Icons.chat_bubble_outline_rounded, size: 32, color: theme.muted),
+              const SizedBox(height: 14),
+              Text("Noch keine Chats", style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Text(
+                "Tritt einem Chat bei oder erstelle einen neuen.",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: theme.muted, fontSize: 14),
               ),
-              SizedBox(height: 50),
-              GestureDetector(
-                onTap: () {
-                  showModalBottomSheet(
-                    isDismissible: true,
-                    isScrollControlled: true,
-                    context: context,
-                    backgroundColor: theme.neutral.shade600,
-                    builder: ((context) {
-                      return Padding(
-                        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-                        child: JoinChatModal(),
-                      );
-                    })
-                  );
-                },
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    color: theme.neutral.shade600
-                  ),
-                  padding: EdgeInsets.symmetric(horizontal: 100, vertical: 10),
-                  child: Icon(
-                    Icons.add_rounded,
-                    color: theme.info.shade400,
-                  ),
-                )
-              ),
+              const SizedBox(height: 18),
+              ElevatedButton(onPressed: () => showJoinChatSheet(context), child: const Text("Chat beitreten")),
             ],
           ),
-        )
-    
-        :
-        
-        ListView.separated(
-          itemCount: chats.length + 1,
-          itemBuilder: (context, index) {
-            
-            if (index == chats.length) {
-              return Container(
-                margin: EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                padding: EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                child: Material(
-                  color: Colors.transparent,
-                  child: GestureDetector(
-                    onTap: () {                     
-                      showModalBottomSheet(
-                        isDismissible: true,
-                        isScrollControlled: true,
-                        context: context,
-                        backgroundColor: theme.neutral.shade600,
-                        builder: ((context) {
-                          return Padding(
-                            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-                            child: JoinChatModal(),
-                          );
-                        })
-                      );
-                    },
-                    child: Icon(
-                      Icons.add_rounded,
-                      color: theme.accent.shade400,
-                      weight: 1,
-                      size: 30,
-                    ),
-                  ),
-                ),
-              );
-            }
+        ),
+      );
+    }
 
-            else {
-              final List<MessageModel> messages = ref.watch(messageProviderProvider).messagesForChat(chats[index].chatId);
-              MessageModel? lastMessage;
-              if (messages.isNotEmpty) lastMessage = messages.last;
-              
-              return Container(
-                margin: EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                padding: EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                child: Material(
-                  color: Colors.transparent,
-                  child: GestureDetector(
-                    onTap: () {                     
-                      Navigator.push(
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+          child: SizedBox(
+            height: 44,
+            child: TextField(
+              onChanged: (v) => setState(() => query = v),
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              textAlignVertical: TextAlignVertical.center,
+              style: TextStyle(color: theme.text, fontSize: 15),
+              decoration: InputDecoration(
+                hintText: "Suchen",
+                prefixIcon: Icon(Icons.search_rounded, size: 20, color: theme.muted),
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: chats.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 32),
+                  child: Text("Kein Chat gefunden", style: TextStyle(color: theme.muted, fontSize: 14)),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  itemCount: chats.length,
+                  itemBuilder: (context, index) {
+                    final chat = chats[index];
+                    final list = messages.messagesForChat(chat.chatId);
+                    final MessageModel? last = list.isEmpty ? null : list.last;
+                    final preview = last == null
+                        ? "Keine Nachrichten"
+                        : "${last.senderId == userId ? "Du" : sanitizeRawInput(last.senderName, maxLength: 30, forDisplay: true)}: ${sanitizeRawInput(last.text, maxLength: 80, forDisplay: true)}";
+
+                    return InkWell(
+                      onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => ChatScreen(chatId: chats[index].chatId),
-                          settings: RouteSettings(name: "chatId_${chats[index].chatId}"),
+                          builder: (_) => ChatScreen(chatId: chat.chatId),
+                          settings: RouteSettings(name: "chatId_${chat.chatId}"),
                         ),
-                      );
-                    },
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 25,
-                          backgroundColor: theme.neutral.shade600,
-                          child: Text(
-                            chats[index].chatName[0].toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontFamily: "Space Grotesk",
-                              fontWeight: FontWeight.w800,
-                              color: getAccentFromString(chats[index].chatName),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Container(
-                            margin: EdgeInsets.only(left: 10),
-                            decoration: BoxDecoration(
-                              color: Colors.transparent,
-                              borderRadius: BorderRadius.circular(
-                                5,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 60),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          child: Row(
+                            children: [
+                              LetterAvatar(name: chat.chatName),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            chat.chatName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(color: theme.text, fontSize: 16, fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                        if (last != null)
+                                          Text(listTime(last.sentTimestamp), style: TextStyle(color: theme.muted, fontSize: 12)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            preview,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(color: theme.muted, fontSize: 14),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        NotificationsReceivedIcon(chatId: chat.chatId),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            padding: EdgeInsets.only(
-                              left: 20,
-                              right: 20,
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  chats[index].chatName,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    color: theme.text!.withAlpha(220),
-                                    fontFamily: "IBM Sans",
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w500,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                Text(
-                                  ref.watch(messageProviderProvider).messagesForChat(chats[index].chatId).isNotEmpty && lastMessage != null
-                                      ? "${lastMessage.senderId == userId ? "Du" : sanitizeRawInput(lastMessage.senderName, maxLength: 30, forDisplay: true)}: ${sanitizeRawInput(lastMessage.text, maxLength: 50, forDisplay: true)}"
-                                      : "Keine Nachrichten",
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    color: theme.text!.withAlpha(150),
-                                    fontFamily: "IBM Sans",
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w300,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
+                            ],
                           ),
                         ),
-                        NotificationsReceivedIcon(chatId: chats[index].chatId),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            }
-          },
-          separatorBuilder: (context, index) {
-            return Align(
-              alignment: Alignment.center,
-              child: FractionallySizedBox(
-                widthFactor: 1,
-                child: Divider(
-                  height: 1,
-                  thickness: 0.5,
-                  color: theme.neutral.shade300,
-                ),
-              ),
-            );
-          },
         ),
+      ],
     );
   }
 }

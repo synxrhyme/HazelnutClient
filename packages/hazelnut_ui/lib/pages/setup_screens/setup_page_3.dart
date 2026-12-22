@@ -62,9 +62,10 @@ class _SetupPage3State extends ConsumerState<SetupPage3> {
             "Fast fertig!\n\nKlicke auf 'Setup abschließen', um Hazelnut nutzen zu können!",
             style: TextStyle(
               color: theme.text!,
-              height: 1.8,
+              height: 1.6,
               fontSize: 19,
-              fontFamily: "Space Grotesk",
+              fontWeight: FontWeight.w500,
+              fontFamily: "Manrope",
             ),
             textAlign: TextAlign.center,
           ),
@@ -73,20 +74,19 @@ class _SetupPage3State extends ConsumerState<SetupPage3> {
           padding: const EdgeInsets.only(top: 80, bottom: 50),
           child: ElevatedButton(
             style: ButtonStyle(
-              backgroundColor: WidgetStatePropertyAll(theme.neutral.shade400),
-              foregroundColor: WidgetStatePropertyAll(theme.accent.shade500),
+              backgroundColor: WidgetStatePropertyAll(theme.accent.shade500),
+              foregroundColor: WidgetStatePropertyAll(theme.onAccent),
               textStyle: WidgetStatePropertyAll(
                 TextStyle(
-                  fontFamily: "IBM Sans",
+                  fontFamily: "Manrope",
                   fontSize: 15.5,
-                  letterSpacing: 0.4,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               shadowColor: WidgetStateProperty.all(Colors.transparent),
               shape: WidgetStateProperty.all<RoundedRectangleBorder>(
                 RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(16),
                 )
               ),
               padding: WidgetStateProperty.resolveWith<EdgeInsetsGeometry>(

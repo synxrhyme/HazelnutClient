@@ -42,7 +42,7 @@ class CustomShade {
 //
 // Zugriff im Widget:
 //   final c = Theme.of(context).extension<CustomColors>()!;
-//   c.accent.shade500   // Haselnuss-Grün Hauptakzent
+//   c.accent.shade500   // Hauptakzent (Nebel Stein: fast schwarz / hell im Dark Mode)
 //   c.neutral.shade300  // Hintergrundton
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -59,6 +59,8 @@ class CustomColors extends ThemeExtension<CustomColors> {
     required this.basicProfileColor,
     required this.profileColors,
     required this.text,
+    required this.muted,
+    required this.onAccent,
   });
 
   // Haselnuss-Grün – der einzige Farbakzent
@@ -84,6 +86,10 @@ class CustomColors extends ThemeExtension<CustomColors> {
   // Vordergrund (Text/Icons) auf neutralen Flächen
   final Color? text;
 
+  // Gedämpfter Text (Zeitstempel, Vorschau, Labels) und Vordergrund auf accent.shade500
+  final Color? muted;
+  final Color? onAccent;
+
   @override
   CustomColors copyWith({
     CustomShade? accent,
@@ -97,6 +103,8 @@ class CustomColors extends ThemeExtension<CustomColors> {
     Color? basicProfileColor,
     List<Color>? profileColors,
     Color? text,
+    Color? muted,
+    Color? onAccent,
   }) {
     return CustomColors(
       accent:            accent            ?? this.accent,
@@ -110,6 +118,8 @@ class CustomColors extends ThemeExtension<CustomColors> {
       basicProfileColor: basicProfileColor ?? this.basicProfileColor,
       profileColors:     profileColors     ?? this.profileColors,
       text:              text              ?? this.text,
+      muted:             muted             ?? this.muted,
+      onAccent:          onAccent          ?? this.onAccent,
     );
   }
 
@@ -126,50 +136,51 @@ class CustomColors extends ThemeExtension<CustomColors> {
 // Alle Rohwerte hier – nie direkt in Widgets verwenden.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Haselnuss-Grün: warm, leicht gelbstichig, erdig
-// Angelehnt an das Blattgrün der Corylus-Pflanze
+// Nebel Stein: warmes Steingrau, Flächen-Akzent = Textfarbe (eigene Nachrichten, Buttons).
+// shade400 = Hazelnut-Grün der Website (hazelnut.synxrhyme.com), nur für kleine Akzente
+// (aktiver Tab, Badges, Schalter, Cursor, Setup-Punkte). Rollen wie bei neutral: 400 = Text-/Icon-Akzent, 500 = Flächen-Akzent.
 const _accentLight = CustomShade(
-  shade200: Color(0xFFDDEFB2),
-  shade300: Color(0xFFBCD97A),
-  shade400: Color(0xFF557F17), // Akzent für Text/Icons, auf Weiß lesbar (96BD42 war zu hell)
-  shade500: Color(0xFF628F1C), // primärer Akzent im Light Mode
-  shade600: Color(0xFF4C6E15),
-  shade700: Color(0xFF39530F),
-  shade800: Color(0xFF26380A),
+  shade200: Color(0xFFEFEDEA),
+  shade300: Color(0xFFD6D3D1),
+  shade400: Color(0xFF3D8C1E), // etwas dunkler als #4CAA26, damit es auf Hell lesbar bleibt
+  shade500: Color(0xFF1C1917),
+  shade600: Color(0xFF292524),
+  shade700: Color(0xFF44403C),
+  shade800: Color(0xFF0C0A09),
 );
 
 const _accentDark = CustomShade(
-  shade200: Color(0xFFDDEFB2),
-  shade300: Color(0xFFBCD97A),
-  shade400: Color(0xFF96BD42), // primärer Akzent im Dark Mode (heller für Kontrast)
-  shade500: Color(0xFF628F1C),
-  shade600: Color(0xFF4C6E15),
-  shade700: Color(0xFF39530F),
-  shade800: Color(0xFF26380A),
+  shade200: Color(0xFF2A2725),
+  shade300: Color(0xFF44403C),
+  shade400: Color(0xFF6CD23A),
+  shade500: Color(0xFFF5F5F4),
+  shade600: Color(0xFFE7E5E4),
+  shade700: Color(0xFFD6D3D1),
+  shade800: Color(0xFFFAFAF9),
 );
 
-// Neutrals: reines Grau, kein Farbstich
+// neutral ist nach Rolle benannt: 800 = Hintergrund, 700 = Leisten, 600 = Karten/Sheets,
+// 500 = Eingabefelder/fremde Nachrichten, 400 = Chips/Avatare, 300 = Linien, 200 = kräftige Rahmen.
 const _neutralLight = CustomShade(
-  shade200: Color(0xFFBDBDBD), // border 3
-  shade300: Color(0xFFDCDCDC), // border 2
-  shade400: Color(0xFFE6E6E6), // border 1
-  shade500: Color(0xFFEFEFEF), // layer 3
-  shade600: Color(0xFFFFFFFF), // layer 2
-  shade700: Color(0xFFFBFBFB), // layer 1
-  shade800: Color(0xFFF3F3F3), // background
+  shade200: Color(0xFFD6D3D1),
+  shade300: Color(0xFFE7E5E4),
+  shade400: Color(0xFFEFEDEA),
+  shade500: Color(0xFFF2F1EF),
+  shade600: Color(0xFFFFFFFF),
+  shade700: Color(0xFFFAFAF9),
+  shade800: Color(0xFFFAFAF9),
 );
 
 const _neutralDark = CustomShade(
-  shade200: Color(0xFF424242), // border 3
-  shade300: Color(0xFF3A3A3A), // border 2
-  shade400: Color(0xFF333333), // border 1
-  shade500: Color(0xFF2A2A2A), // layer 3
-  shade600: Color(0xFF212121), // layer 2
-  shade700: Color(0xFF1D1D1D), // layer 1
-  shade800: Color(0xFF151515), // background
+  shade200: Color(0xFF3A3633),
+  shade300: Color(0xFF262321),
+  shade400: Color(0xFF2A2725),
+  shade500: Color(0xFF1E1C1A),
+  shade600: Color(0xFF1A1817),
+  shade700: Color(0xFF121110),
+  shade800: Color(0xFF121110),
 );
 
-// Error: gedämpftes Rot
 const _error = CustomShade(
   shade200: Color(0xFFFFD6D6),
   shade300: Color(0xFFF5A0A0),
@@ -180,7 +191,6 @@ const _error = CustomShade(
   shade800: Color(0xFF4D0000),
 );
 
-// Warning: warmes Amber
 const _warning = CustomShade(
   shade200: Color(0xFFFFEABF),
   shade300: Color(0xFFFFCA70),
@@ -191,7 +201,6 @@ const _warning = CustomShade(
   shade800: Color(0xFF562E01),
 );
 
-// Info: ruhiges Blau
 const _info = CustomShade(
   shade200: Color(0xFFD6E8FF),
   shade300: Color(0xFF96BFEF),
@@ -202,7 +211,6 @@ const _info = CustomShade(
   shade800: Color(0xFF0A2244),
 );
 
-// Success: kühleres Grün, klar unterscheidbar vom Akzent
 const _success = CustomShade(
   shade200: Color(0xFFD4F5D4),
   shade300: Color(0xFF97DF97),
@@ -213,358 +221,188 @@ const _success = CustomShade(
   shade800: Color(0xFF083808),
 );
 
-// Profilfarben: 10 distinkte, gesättigte Töne für Avatar-Akzente
+// Avatar-Töne: gedämpft, werden mit niedriger Deckkraft als Fläche genutzt
 const List<Color> _profileColors = [
-  Color(0xFF8A2525),
-  Color(0xFFB45C36),
-  Color(0xFF9C8E12),
-  Color(0xFF2E7D32),
-  Color(0xFF1B6B3A),
-  Color(0xFF0E7490),
-  Color(0xFF1E4DB7),
-  Color(0xFF5C35B4),
-  Color(0xFF8B2BAC),
-  Color(0xFFA0266A),
+  Color(0xFFC98B6B),
+  Color(0xFF7C9BB5),
+  Color(0xFF9A8BC0),
+  Color(0xFF7FA88E),
+  Color(0xFFC2A15E),
+  Color(0xFFB57C8E),
+  Color(0xFF6FA3A3),
+  Color(0xFFA38F6F),
 ];
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Light Mode
-// ─────────────────────────────────────────────────────────────────────────────
+const _font = 'Manrope';
 
-final ThemeData lightMode = ThemeData(
-  useMaterial3:             true,
-  brightness:               Brightness.light,
-  fontFamily:               'IBM Plex Sans',
-  scaffoldBackgroundColor:  const Color(0xFFF3F3F3),
-  highlightColor:           Colors.transparent,
-  splashColor:              const Color(0x0A628F1C),
+ThemeData _build({
+  required Brightness brightness,
+  required CustomShade accent,
+  required CustomShade neutral,
+  required Color text,
+  required Color muted,
+  required Color onAccent,
+}) {
+  final bg = neutral.shade800!;
+  final card = neutral.shade600!;
+  final field = neutral.shade500!;
+  final chip = neutral.shade400!;
+  final line = neutral.shade300!;
+  final strong = neutral.shade200!;
+  final acc = accent.shade500!;
+  final green = accent.shade400!;
 
-  colorScheme: const ColorScheme.light(
-    primary:               Color(0xFF628F1C), // accent.shade500
-    onPrimary:             Colors.white,
-    primaryContainer:      Color(0xFFDDEFB2), // accent.shade200
-    onPrimaryContainer:    Color(0xFF26380A), // accent.shade800
-    secondary:             Color(0xFF4C6E15), // accent.shade600
-    onSecondary:           Colors.white,
-    surface:               Color(0xFFFFFFFF),
-    onSurface:             Color(0xFF1A1A1A),
-    surfaceContainerHighest: Color(0xFFEAEAEA),
-    onSurfaceVariant:      Color(0xFF6A6A6A),
-    outline:               Color(0xFFCCCCCC),
-    outlineVariant:        Color(0xFFEAEAEA),
-    error:                 Color(0xFFCC2929),
-    onError:               Colors.white,
-  ),
+  TextStyle t(double size, FontWeight w, Color c, [double ls = 0]) =>
+      TextStyle(fontFamily: _font, fontSize: size, fontWeight: w, color: c, letterSpacing: ls);
 
-  extensions: const [
-    CustomColors(
-      accent:  _accentLight,
-      neutral: _neutralLight,
-      error:   _error,
-      warning: _warning,
-      info:    _info,
-      success: _success,
-
-      navbar: CustomShade(
-        selected:   Color(0xFF628F1C), // accent.shade500
-        unselected: Color(0xFF8A8A8A),
-        background: Color(0xFFFFFFFF), // neutral.shade600
+  return ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    fontFamily: _font,
+    scaffoldBackgroundColor: bg,
+    highlightColor: Colors.transparent,
+    splashColor: text.withAlpha(10),
+    colorScheme: ColorScheme(
+      brightness: brightness,
+      primary: acc,
+      onPrimary: onAccent,
+      primaryContainer: chip,
+      onPrimaryContainer: text,
+      secondary: acc,
+      onSecondary: onAccent,
+      surface: bg,
+      onSurface: text,
+      surfaceContainerHighest: field,
+      onSurfaceVariant: muted,
+      outline: strong,
+      outlineVariant: line,
+      error: _error.shade500!,
+      onError: Colors.white,
+    ),
+    extensions: [
+      CustomColors(
+        accent: accent,
+        neutral: neutral,
+        error: _error,
+        warning: _warning,
+        info: _info,
+        success: _success,
+        navbar: CustomShade(selected: accent.shade400, unselected: muted, background: bg),
+        basicChatColor: acc,
+        basicProfileColor: acc,
+        profileColors: _profileColors,
+        text: text,
+        muted: muted,
+        onAccent: onAccent,
       ),
-
-      basicChatColor:    Color(0xFF4C6E15),  // accent.shade600
-      basicProfileColor: Color(0xFF2E6DB8),  // info.shade500
-
-      profileColors: _profileColors,
-      text:          Color(0xFF1A1A1A),
+    ],
+    appBarTheme: AppBarTheme(
+      backgroundColor: bg,
+      foregroundColor: text,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: t(17, FontWeight.w600, text),
     ),
-  ],
-
-  appBarTheme: const AppBarTheme(
-    backgroundColor:        Color(0xFFFFFFFF),
-    foregroundColor:        Color(0xFF1A1A1A),
-    elevation:              0,
-    scrolledUnderElevation: 0,
-    surfaceTintColor:       Colors.transparent,
-    titleTextStyle: TextStyle(
-      fontFamily:     'IBM Plex Sans',
-      fontSize:       16,
-      fontWeight:     FontWeight.w600,
-      color:          Color(0xFF1A1A1A),
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: card, surfaceTintColor: Colors.transparent),
+    dialogTheme: DialogThemeData(backgroundColor: card, surfaceTintColor: Colors.transparent),
+    cardTheme: CardThemeData(
+      color: card,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: line)),
     ),
-  ),
-
-  cardTheme: CardThemeData(
-    color:     const Color(0xFFFFFFFF),
-    elevation: 0,
-    margin:    EdgeInsets.zero,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
-      side:         const BorderSide(color: Color(0xFFEAEAEA)),
+    dividerTheme: DividerThemeData(color: line, thickness: 1, space: 1),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: field,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: line)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: text, width: 1.2)),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _error.shade500!)),
+      hintStyle: TextStyle(color: muted),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     ),
-  ),
-
-  dividerTheme: const DividerThemeData(
-    color:     Color(0xFFEAEAEA),
-    thickness: 1,
-    space:     1,
-  ),
-
-  inputDecorationTheme: InputDecorationTheme(
-    filled:    true,
-    fillColor: const Color(0xFFF4F4F4),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide:   BorderSide.none,
+    textSelectionTheme: TextSelectionThemeData(cursorColor: green, selectionHandleColor: green, selectionColor: green.withAlpha(60)),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: acc,
+        foregroundColor: onAccent,
+        disabledBackgroundColor: chip,
+        disabledForegroundColor: muted,
+        elevation: 0,
+        minimumSize: const Size(44, 44),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        textStyle: t(15, FontWeight.w600, onAccent),
+      ),
     ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide:   const BorderSide(color: Color(0xFFCCCCCC)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: text,
+        side: BorderSide(color: line),
+        minimumSize: const Size(44, 44),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: t(15, FontWeight.w600, text),
+      ),
     ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide:   const BorderSide(color: Color(0xFF628F1C), width: 1.5),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: text, textStyle: t(15, FontWeight.w600, text)),
     ),
-    errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide:   const BorderSide(color: Color(0xFFCC2929)),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? bg : muted),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? green : chip),
+      trackOutlineColor: WidgetStatePropertyAll(Colors.transparent),
     ),
-    hintStyle:      const TextStyle(color: Color(0xFFA0A0A0)),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-  ),
-
-  elevatedButtonTheme: ElevatedButtonThemeData(
-    style: ElevatedButton.styleFrom(
-      backgroundColor:         const Color(0xFF628F1C),
-      foregroundColor:         Colors.white,
-      disabledBackgroundColor: const Color(0xFFCCCCCC),
-      disabledForegroundColor: const Color(0xFFA0A0A0),
-      elevation:               0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: text),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: bg,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      height: 60,
+      indicatorColor: chip,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(size: 22, color: s.contains(WidgetState.selected) ? green : muted)),
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => t(12, s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500, s.contains(WidgetState.selected) ? text : muted)),
     ),
-  ),
-
-  outlinedButtonTheme: OutlinedButtonThemeData(
-    style: OutlinedButton.styleFrom(
-      foregroundColor: const Color(0xFF628F1C),
-      side:            const BorderSide(color: Color(0xFFCCCCCC)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+    iconTheme: IconThemeData(color: text, size: 22),
+    listTileTheme: ListTileThemeData(
+      tileColor: Colors.transparent,
+      iconColor: muted,
+      textColor: text,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     ),
-  ),
-
-  textButtonTheme: TextButtonThemeData(
-    style: TextButton.styleFrom(
-      foregroundColor: const Color(0xFF628F1C),
-      textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+    textTheme: TextTheme(
+      headlineLarge: t(26, FontWeight.w600, text, -0.3),
+      headlineMedium: t(21, FontWeight.w600, text),
+      headlineSmall: t(17, FontWeight.w600, text),
+      titleLarge: t(16, FontWeight.w600, text),
+      titleMedium: t(15, FontWeight.w600, text),
+      titleSmall: t(13, FontWeight.w600, text),
+      bodyLarge: t(15, FontWeight.w400, text),
+      bodyMedium: t(14, FontWeight.w400, text),
+      bodySmall: t(12, FontWeight.w400, muted),
+      labelLarge: t(14, FontWeight.w600, text),
+      labelMedium: t(12, FontWeight.w500, muted),
+      labelSmall: t(11, FontWeight.w500, muted),
     ),
-  ),
+  );
+}
 
-  iconTheme: const IconThemeData(
-    color: Color(0xFF6A6A6A),
-    size:  20,
-  ),
-
-  chipTheme: ChipThemeData(
-    backgroundColor: const Color(0xFFF4F4F4),
-    side:            const BorderSide(color: Color(0xFFCCCCCC)),
-    labelStyle:      const TextStyle(fontSize: 12, color: Color(0xFF6A6A6A)),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-  ),
-
-  listTileTheme: const ListTileThemeData(
-    tileColor:      Colors.transparent,
-    iconColor:      Color(0xFF6A6A6A),
-    textColor:      Color(0xFF1A1A1A),
-    contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-  ),
-
-  textTheme: const TextTheme(
-    headlineLarge:  TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A), letterSpacing: -0.5),
-    headlineMedium: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A), letterSpacing: -0.3),
-    headlineSmall:  TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
-    titleLarge:     TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
-    titleMedium:    TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
-    titleSmall:     TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF1A1A1A)),
-    bodyLarge:      TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1A1A1A)),
-    bodyMedium:     TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: Color(0xFF1A1A1A)),
-    bodySmall:      TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: Color(0xFF6A6A6A)),
-    labelLarge:     TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6A6A6A)),
-    labelMedium:    TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFFA0A0A0)),
-    labelSmall:     TextStyle(fontSize: 10, fontWeight: FontWeight.w400, color: Color(0xFFA0A0A0)),
-  ),
+final ThemeData lightMode = _build(
+  brightness: Brightness.light,
+  accent: _accentLight,
+  neutral: _neutralLight,
+  text: const Color(0xFF1C1917),
+  muted: const Color(0xFF57534E),
+  onAccent: const Color(0xFFFAFAF9),
 );
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Dark Mode
-// ─────────────────────────────────────────────────────────────────────────────
-
-final ThemeData darkMode = ThemeData(
-  useMaterial3:             true,
-  brightness:               Brightness.dark,
-  fontFamily:               'IBM Plex Sans',
-  scaffoldBackgroundColor:  const Color(0xFF171717),
-  highlightColor:           Colors.transparent,
-  splashColor:              const Color(0x0A96BD42),
-
-  colorScheme: const ColorScheme.dark(
-    primary:               Color(0xFF96BD42), // accent.shade400 – heller für dark bg
-    onPrimary:             Color(0xFF26380A),
-    primaryContainer:      Color(0xFF39530F), // accent.shade700
-    onPrimaryContainer:    Color(0xFFDDEFB2), // accent.shade200
-    secondary:             Color(0xFFBCD97A), // accent.shade300
-    onSecondary:           Color(0xFF1A2C07),
-    surface:               Color(0xFF1E1E1E),
-    onSurface:             Color(0xFFF0F0F0),
-    surfaceContainerHighest: Color(0xFF2E2E2E),
-    onSurfaceVariant:      Color(0xFFA0A0A0),
-    outline:               Color(0xFF333333),
-    outlineVariant:        Color(0xFF252525),
-    error:                 Color(0xFFE86060),
-    onError:               Color(0xFF4D0000),
-  ),
-
-  extensions: const [
-    CustomColors(
-      accent:  _accentDark,
-      neutral: _neutralDark,
-      error:   _error,
-      warning: _warning,
-      info:    _info,
-      success: _success,
-
-      navbar: CustomShade(
-        selected:   Color(0xFF96BD42), // accent.shade400
-        unselected: Color(0xFF6A6A6A), // neutral.shade700 (dark)
-        background: Color(0xFF111111), // neutral.shade600 (dark)
-      ),
-
-      basicChatColor:    Color(0xFF96BD42),  // accent.shade400
-      basicProfileColor: Color(0xFF5593DA),  // info.shade400
-
-      profileColors: _profileColors,
-      text:          Colors.white,
-    ),
-  ],
-
-  appBarTheme: const AppBarTheme(
-    backgroundColor:        Color(0xFF171717),
-    foregroundColor:        Color(0xFFF0F0F0),
-    elevation:              0,
-    scrolledUnderElevation: 0,
-    surfaceTintColor:       Colors.transparent,
-    titleTextStyle: TextStyle(
-      fontFamily:   'IBM Plex Sans',
-      fontSize:     16,
-      fontWeight:   FontWeight.w600,
-      color:        Color(0xFFF0F0F0),
-    ),
-  ),
-
-  cardTheme: CardThemeData(
-    color:     const Color(0xFF1E1E1E),
-    elevation: 0,
-    margin:    EdgeInsets.zero,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
-      side:         const BorderSide(color: Color(0xFF2E2E2E)),
-    ),
-  ),
-
-  dividerTheme: const DividerThemeData(
-    color:     Color(0xFF2E2E2E),
-    thickness: 1,
-    space:     1,
-  ),
-
-  inputDecorationTheme: InputDecorationTheme(
-    filled:    true,
-    fillColor: const Color(0xFF252525),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide:   BorderSide.none,
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide:   const BorderSide(color: Color(0xFF333333)),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide:   const BorderSide(color: Color(0xFF96BD42), width: 1.5),
-    ),
-    errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide:   const BorderSide(color: Color(0xFFE86060)),
-    ),
-    hintStyle:      const TextStyle(color: Color(0xFF6A6A6A)),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-  ),
-
-  elevatedButtonTheme: ElevatedButtonThemeData(
-    style: ElevatedButton.styleFrom(
-      backgroundColor:         const Color(0xFF628F1C),
-      foregroundColor:         Colors.white,
-      disabledBackgroundColor: const Color(0xFF333333),
-      disabledForegroundColor: const Color(0xFF6A6A6A),
-      elevation:               0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-    ),
-  ),
-
-  outlinedButtonTheme: OutlinedButtonThemeData(
-    style: OutlinedButton.styleFrom(
-      foregroundColor: const Color(0xFF96BD42),
-      side:            const BorderSide(color: Color(0xFF333333)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-    ),
-  ),
-
-  textButtonTheme: TextButtonThemeData(
-    style: TextButton.styleFrom(
-      foregroundColor: const Color(0xFF96BD42),
-      textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-    ),
-  ),
-
-  iconTheme: const IconThemeData(
-    color: Color(0xFFA0A0A0),
-    size:  20,
-  ),
-
-  chipTheme: ChipThemeData(
-    backgroundColor: const Color(0xFF252525),
-    side:            const BorderSide(color: Color(0xFF333333)),
-    labelStyle:      const TextStyle(fontSize: 12, color: Color(0xFFA0A0A0)),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-  ),
-
-  listTileTheme: const ListTileThemeData(
-    tileColor:      Colors.transparent,
-    iconColor:      Color(0xFFA0A0A0),
-    textColor:      Color(0xFFF0F0F0),
-    contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-  ),
-
-  textTheme: const TextTheme(
-    headlineLarge:  TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Color(0xFFF0F0F0), letterSpacing: -0.5),
-    headlineMedium: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: Color(0xFFF0F0F0), letterSpacing: -0.3),
-    headlineSmall:  TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Color(0xFFF0F0F0)),
-    titleLarge:     TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFFF0F0F0)),
-    titleMedium:    TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFFF0F0F0)),
-    titleSmall:     TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFFF0F0F0)),
-    bodyLarge:      TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFFEAEAEA)),
-    bodyMedium:     TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: Color(0xFFEAEAEA)),
-    bodySmall:      TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: Color(0xFFA0A0A0)),
-    labelLarge:     TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFFA0A0A0)),
-    labelMedium:    TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF6A6A6A)),
-    labelSmall:     TextStyle(fontSize: 10, fontWeight: FontWeight.w400, color: Color(0xFF6A6A6A)),
-  ),
+final ThemeData darkMode = _build(
+  brightness: Brightness.dark,
+  accent: _accentDark,
+  neutral: _neutralDark,
+  text: const Color(0xFFF5F5F4),
+  muted: const Color(0xFFA8A29E),
+  onAccent: const Color(0xFF121110),
 );

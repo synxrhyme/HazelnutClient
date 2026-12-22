@@ -3,91 +3,98 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/message_provider.dart';
 import 'package:hazelnut_logic/util.dart';
 import 'package:hazelnut_shared/models.dart';
+import 'package:hazelnut_ui/format.dart';
 import 'package:hazelnut_ui/theme.dart';
 
-class MessageWidget extends ConsumerStatefulWidget {
+/// Eine Nachricht als Blase: eigene rechts (Akzentfläche), fremde links (Feld mit Rahmen).
+/// Uhrzeit und Status stehen in der letzten Zeile, wenn Platz ist, sonst rechts darunter.
+class MessageWidget extends ConsumerWidget {
   final MessageModel message;
+  final bool showName;
+  final String? dayLabel;
 
-  const MessageWidget({
-    super.key,
-    required this.message
-  });
+  const MessageWidget({super.key, required this.message, this.showName = true, this.dayLabel});
 
   @override
-  ConsumerState<MessageWidget> createState() => _MessageWidgetState();
-}
-
-class _MessageWidgetState extends ConsumerState<MessageWidget> {
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context).extension<CustomColors>()!;
     final userId = ref.read(messageProviderProvider).userId ?? "";
-    final color = getAccentFromString(widget.message.senderName);
+    final mine = message.senderId == userId;
 
-    return Padding(
-      padding: const EdgeInsets.only(left: 10, right: 10, top: 3, bottom: 3),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: theme.neutral.shade400,
-            child: Text(
-              widget.message.senderName[0].toUpperCase(),
-              style: TextStyle(
-                fontSize: 20,
-                color: color,
-              ),
+    final bg = mine ? theme.accent.shade500! : theme.neutral.shade500!;
+    final fg = mine ? theme.onAccent! : theme.text!;
+    const r = Radius.circular(16);
+    const tail = Radius.circular(5);
+
+    final meta = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(clockTime(message.sentTimestamp), style: TextStyle(color: fg.withAlpha(190), fontSize: 11)),
+        if (mine) ...[
+          const SizedBox(width: 3),
+          Icon(
+            message.pending == 1 ? Icons.schedule_rounded : Icons.check_rounded,
+            size: 13,
+            color: fg.withAlpha(190),
+            semanticLabel: message.pending == 1 ? "wird gesendet" : "gesendet",
+          ),
+        ],
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        if (dayLabel != null)
+          Align(
+            alignment: Alignment.center,
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(color: theme.neutral.shade500, borderRadius: BorderRadius.circular(12)),
+              child: Text(dayLabel!, style: TextStyle(color: theme.muted, fontSize: 12, fontWeight: FontWeight.w600)),
             ),
           ),
-          Expanded(
+        if (showName && !mine)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 3),
+            child: Text(
+              sanitizeRawInput(message.senderName, maxLength: 30, forDisplay: true),
+              style: TextStyle(color: theme.muted, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        Padding(
+          padding: EdgeInsets.only(top: showName ? 2 : 0, bottom: 4),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
             child: Container(
-              color: Colors.transparent,
-              margin: EdgeInsets.only(top: 3, bottom: 3, right: 5, left: 15),
-              padding: EdgeInsets.only(top: 2, bottom: 3),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(12, 7, 10, 6),
+              decoration: BoxDecoration(
+                color: bg,
+                border: mine ? null : Border.all(color: theme.neutral.shade300!),
+                borderRadius: BorderRadius.only(
+                  topLeft: r,
+                  topRight: r,
+                  bottomLeft: mine ? r : tail,
+                  bottomRight: mine ? tail : r,
+                ),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 10,
                 children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "${sanitizeRawInput(widget.message.senderName, maxLength: 30, forDisplay: true)}${widget.message.senderId == userId ? " (Du)" : ""}",
-                          style: TextStyle(
-                            color: color.withAlpha(200),
-                            fontFamily: "Space Grotesk",
-                            fontSize: 14,
-                            letterSpacing: 0.8,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          sanitizeRawInput(widget.message.text, maxLength: 65535, forDisplay: true),
-                          softWrap: true,
-                          style: TextStyle(
-                            color: theme.text!.withAlpha(220),
-                            fontFamily: "Space Grotesk",
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
+                  Text(
+                    sanitizeRawInput(message.text, maxLength: 65535, forDisplay: true),
+                    style: TextStyle(color: fg, fontSize: 15, height: 1.35),
                   ),
-      
-                  if (widget.message.pending == 1)
-                  Icon(
-                    Icons.pending_rounded,
-                    color: Colors.grey.shade600,
-                    size: 17,
-                  ),
+                  Padding(padding: const EdgeInsets.only(bottom: 1), child: meta),
                 ],
               ),
             ),
-          )
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

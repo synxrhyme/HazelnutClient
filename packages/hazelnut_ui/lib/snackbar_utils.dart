@@ -99,7 +99,7 @@ class _AnimatedSnackbarState extends State<_AnimatedSnackbar>
                     widget.title,
                     style: TextStyle(
                       color: widget.color2,
-                      fontFamily: "Space Grotesk",
+                      fontFamily: "Manrope",
                     ),
                     textAlign: TextAlign.center,
                   ),

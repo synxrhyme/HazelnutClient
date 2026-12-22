@@ -13,6 +13,7 @@ import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_ui/components/message_list.dart';
 import 'package:hazelnut_ui/components/notification_icon.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:hazelnut_ui/format.dart';
 import 'package:hazelnut_ui/theme.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -137,130 +138,102 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
+      backgroundColor: theme.neutral.shade800,
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        toolbarHeight: 60,
+        titleSpacing: 0,
         backgroundColor: theme.neutral.shade700,
-        leading: Padding(
-          padding: const EdgeInsets.only(bottom: 5),
-          child: IconButton(
-            icon: Icon(Icons.arrow_back_rounded, color: theme.text!),
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-          ),
+        shape: Border(bottom: BorderSide(color: theme.neutral.shade300!)),
+        leading: IconButton(
+          tooltip: "Zurück",
+          icon: Icon(Icons.arrow_back_rounded, color: theme.text),
+          onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Padding(
-          padding: const EdgeInsets.only(bottom: 5),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              CircleAvatar(
-                radius: 21,
-                backgroundColor: theme.neutral.shade300,
-                child: Text(
-                  chat.chatName[0].toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontFamily: "Space Grotesk",
-                    fontWeight: FontWeight.w800,
-                    color: getAccentFromString(chat.chatName),
+        title: Row(
+          children: [
+            LetterAvatar(name: chat.chatName, size: 38),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    chat.chatName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: theme.text, fontSize: 17, fontWeight: FontWeight.w600),
                   ),
-                ),
-              ),
-              Expanded(
-                child: Container(
-                  padding: EdgeInsets.only(left: 20, right: 20, top: 0, bottom: 0),
-                  height: 40,
-                  child: Row(
-                    children: [
-                      Center(
-                        child: Text(
-                          chat.chatName,
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: theme.text!,
-                            fontFamily: "Space Grotesk",
-                            fontSize: 17,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ],
+                  FutureBuilder(
+                    future: databaseService.getUsersForChat(widget.chatId),
+                    builder: (context, snap) {
+                      // chat_users enthält nur die anderen Mitglieder → +1 für einen selbst
+                      final n = (snap.data?.length ?? 0) + 1;
+                      return Text(
+                        n == 1 ? "Nur du" : "$n Mitglieder",
+                        style: TextStyle(color: theme.muted, fontSize: 13),
+                      );
+                    },
                   ),
-                ),
+                ],
               ),
-              Builder(
-                builder: (context) => IconButton(
-                  icon: const Icon(Icons.menu),
-                  padding: EdgeInsets.only(right: 10, left: 10, top: 10, bottom: 10),
-                  color: theme.text!,
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+        actions: [
+          Builder(
+            builder: (context) => IconButton(
+              tooltip: "Mitglieder anzeigen",
+              icon: Icon(Icons.group_outlined, color: theme.text),
+              onPressed: () => Scaffold.of(context).openDrawer(),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: Column(
         children: [
           Expanded(child: MessageList(chatId: widget.chatId)),
-          Stack(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      theme.neutral.shade800!,
-                      theme.neutral.shade600!,
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                height: 70,
-                width: double.infinity
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
+          Container(
+            decoration: BoxDecoration(
+              color: theme.neutral.shade700,
+              border: Border(top: BorderSide(color: theme.neutral.shade300!)),
+            ),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            child: SafeArea(
+              top: false,
+              child: Row(
                 children: [
                   Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 10, right: 10, bottom: 10, top: 0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _controller,
-                              focusNode: focusNode,
-                              decoration: InputDecoration(
-                                hintText: "Nachricht schreiben...",
-                                hintStyle: TextStyle(color: theme.text!.withAlpha(120), fontSize: 15),
-                                border: InputBorder.none,
-                              ),
-                              style: TextStyle(color: theme.text!, fontSize: 15),
-                              cursorColor: theme.text!,
-                              maxLines: 1,
-                              onTapOutside: (event) {
-                                focusNode.unfocus();
-                              },
-                            ),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.send_rounded),
-                            onPressed: _sendMessage,
-                            color: theme.text!,
-                          ),
-                        ],
+                    child: TextField(
+                      controller: _controller,
+                      focusNode: focusNode,
+                      minLines: 1,
+                      maxLines: 5,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: TextStyle(color: theme.text, fontSize: 15),
+                      decoration: InputDecoration(
+                        hintText: "Nachricht schreiben",
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(23), borderSide: BorderSide(color: theme.neutral.shade300!)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(23), borderSide: BorderSide(color: theme.neutral.shade300!)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(23), borderSide: BorderSide(color: theme.neutral.shade200!)),
                       ),
+                      onTapOutside: (event) => focusNode.unfocus(),
                     ),
+                  ),
+                  const SizedBox(width: 10),
+                  IconButton(
+                    tooltip: "Senden",
+                    onPressed: _sendMessage,
+                    style: IconButton.styleFrom(backgroundColor: theme.accent.shade500, minimumSize: const Size(46, 46)),
+                    icon: Icon(Icons.send_rounded, size: 20, color: theme.onAccent),
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -268,7 +241,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       drawer: Drawer(
         backgroundColor: theme.neutral.shade600,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.zero,
+          borderRadius: BorderRadius.horizontal(right: Radius.circular(20)),
         ),
         child: SafeArea(
           top: true,
@@ -279,16 +252,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               return Column(
                 children: [
                   Container(
-                    margin: EdgeInsets.only(top: 10),
-                    child: Text(
-                      "Nutzer im Chat",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: theme.accent.shade400,
-                        fontFamily: "Space Grotesk",
-                        fontSize: 20,
-                      ),
-                    ),
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                    child: Text("Mitglieder", style: Theme.of(context).textTheme.headlineSmall),
                   ),
                   Expanded(
                     child: asyncSnapshot.data?.isEmpty ?? true ? 
@@ -303,7 +269,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: theme.text!,
-                            fontFamily: "Space Grotesk",
+                            fontFamily: "Manrope",
                             fontSize: 15,
                           ),
                         ),
@@ -325,20 +291,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               mainAxisAlignment: MainAxisAlignment.start,
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                CircleAvatar(
-                                  radius: 22,
-                                  backgroundColor: theme.neutral.shade300,
-                                  child: Text(
-                                    asyncSnapshot.data?[index].username[0].toUpperCase() ?? "U",
-                                    style: TextStyle(
-                                      fontSize: 21,
-                                      fontFamily: "Space Grotesk",
-                                      fontWeight: FontWeight.w800,
-                                      color: getAccentFromString(chat.chatName),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(width: 20),
+                                LetterAvatar(name: asyncSnapshot.data?[index].username ?? "?", size: 40),
+                                SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -348,7 +302,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                         asyncSnapshot.data?[index].username ?? "Unbekannt",
                                         style: TextStyle(
                                           color: theme.text!,
-                                          fontFamily: "Space Grotesk",
+                                          fontFamily: "Manrope",
                                           fontSize: 16,
                                         ),
                                       ),
@@ -356,7 +310,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                         asyncSnapshot.data?[index].online ?? false ? "Online" : "Offline",
                                         style: TextStyle(
                                           color: theme.text!.withAlpha(200),
-                                          fontFamily: "Space Grotesk",
+                                          fontFamily: "Manrope",
                                           fontSize: 10,
                                         ),
                                       ),
@@ -377,7 +331,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                               text: "Username:  ",
                                               style: TextStyle(
                                                 color: theme.text!,
-                                                fontFamily: "Space Grotesk",
+                                                fontFamily: "Manrope",
                                                 fontSize: 14,
                                               ),
                                               children: [
@@ -385,7 +339,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                   text: asyncSnapshot.data?[index].username,
                                                   style: TextStyle(
                                                     color: theme.text!,
-                                                    fontFamily: "Space Grotesk",
+                                                    fontFamily: "Manrope",
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 14,
                                                   ),
@@ -400,7 +354,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                               text: "User-ID:  ",
                                               style: TextStyle(
                                                 color: theme.text!,
-                                                fontFamily: "Space Grotesk",
+                                                fontFamily: "Manrope",
                                                 fontSize: 14,
                                               ),
                                               children: [
@@ -408,7 +362,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                   text: asyncSnapshot.data?[index].userId,
                                                   style: TextStyle(
                                                     color: theme.text!,
-                                                    fontFamily: "Space Grotesk",
+                                                    fontFamily: "Manrope",
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 14,
                                                   ),
@@ -422,7 +376,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                             text: TextSpan(
                                               style: TextStyle(
                                                 color: theme.text!,
-                                                fontFamily: "Space Grotesk",
+                                                fontFamily: "Manrope",
                                                 fontSize: 14,
                                               ),
                                               text: "Beigetreten am:",
@@ -457,7 +411,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                               text: "Online:  ",
                                               style: TextStyle(
                                                 color: theme.text!,
-                                                fontFamily: "Space Grotesk",
+                                                fontFamily: "Manrope",
                                                 fontSize: 14,
                                               ),
                                               children: [
@@ -465,7 +419,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                   text: asyncSnapshot.data?[index].online ?? false ? "Ja" : "Nein",
                                                   style: TextStyle(
                                                     color: theme.text!,
-                                                    fontFamily: "Space Grotesk",
+                                                    fontFamily: "Manrope",
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 14,
                                                   ),

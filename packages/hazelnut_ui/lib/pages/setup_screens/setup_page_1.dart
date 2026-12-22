@@ -66,8 +66,8 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
               "Benachrichtigungen erhalten?",
               style: TextStyle(
                 color: theme.text!,
-                fontFamily: "Space Grotesk",
-                fontSize: 19
+                fontSize: 22,
+                fontWeight: FontWeight.w600,
               ),
             ),
             SizedBox(height: 10),
@@ -76,7 +76,7 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: theme.text!.withAlpha(150),
-                fontFamily: "Space Grotesk",
+                fontFamily: "Manrope",
                 fontSize: 15
               ),
             ),
@@ -88,10 +88,10 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
                   onPressed: _onYes,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: active == true
-                        ? theme.success.shade600
+                        ? theme.accent.shade500
                         : theme.neutral.shade400,
                     foregroundColor: active == true
-                        ? Colors.white
+                        ? theme.onAccent
                         : theme.text!.withAlpha(160),
                   ),
                   child: Text("Ja"),
@@ -100,10 +100,10 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
                   onPressed: _onNo,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: active == false
-                        ? theme.error.shade600
+                        ? theme.accent.shade500
                         : theme.neutral.shade400,
                     foregroundColor: active == false
-                        ? Colors.white
+                        ? theme.onAccent
                         : theme.text!.withAlpha(160),
                   ),
                   child: Text("Nein"),

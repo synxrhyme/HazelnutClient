@@ -57,6 +57,15 @@ flutter:
   assets:
     - assets/images/noise.png
   fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/manrope/Manrope-400.ttf
+        - asset: assets/fonts/manrope/Manrope-500.ttf
+          weight: 500
+        - asset: assets/fonts/manrope/Manrope-600.ttf
+          weight: 600
+        - asset: assets/fonts/manrope/Manrope-700.ttf
+          weight: 700
     - family: Space Grotesk
       fonts:
         - asset: assets/fonts/SpaceGrotesk.ttf
