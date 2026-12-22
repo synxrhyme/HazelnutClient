@@ -238,10 +238,12 @@ void onMessage(Map<String, dynamic> data) async {
             chatProvider.loadChats();
           }
 
-          // Neueste Seite des Verlaufs; Duplikate ignoriert, keine Quittung (wir sind kein Empfänger).
+          // Neueste Seite des Verlaufs; Duplikate ignoriert, keine Quittung (der Server trägt den Empfang selbst ein).
           // Ältere Seiten holt MessageList per fetch_history beim Hochscrollen.
           messageProvider.setHistoryHasMore(chatModel.chatId, data["body"]["hasMore"] == true);
           final List<dynamic> history = (data["body"]["messages"] as List<dynamic>?) ?? [];
+          // Vor dem Speichern, sonst zeigt ein gleichzeitiges Neuladen kurz ein Badge
+          await markHistoryRead(dependencies.prefsService, chatModel.chatId, history);
           for (final dynamic raw in history) {
             final Map<String, dynamic> json = Map<String, dynamic>.from(raw as Map);
             json["pending"] = 0;
@@ -252,7 +254,6 @@ void onMessage(Map<String, dynamic> data) async {
             }
           }
           if (history.isNotEmpty) {
-            await markHistoryRead(dependencies.prefsService, chatModel.chatId, history);
             messageProvider.loadAll();
             chatProvider.loadChats();
           }
