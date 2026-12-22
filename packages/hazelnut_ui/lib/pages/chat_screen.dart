@@ -260,6 +260,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             builder: (context, asyncSnapshot) {
               return Column(
                 children: [
+                  ExpansionTile(
+                    leading: Icon(Icons.key_rounded, color: theme.text),
+                    title: const Text("Chat-Passwort anzeigen"),
+                    shape: const Border(),
+                    expandedAlignment: Alignment.centerLeft,
+                    childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    children: [
+                      // Der Server kennt nur den Hash; nach reinem Sync ist das Feld leer
+                      SelectableText(chat.chatAuth.isEmpty ? "Auf diesem Gerät nicht gespeichert" : chat.chatAuth),
+                    ],
+                  ),
                   Container(
                     alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
