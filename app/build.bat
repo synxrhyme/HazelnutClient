@@ -11,6 +11,7 @@ if not exist prod.config.json (
 
 flutter build apk ^
   --release ^
+  --split-per-abi ^
   --obfuscate ^
   --split-debug-info=./debug_info ^
   --dart-define-from-file=prod.config.json
