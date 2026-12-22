@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -37,12 +38,13 @@ class InitService {
     );
 
     container.read(authServiceProvider);
-    container.read(chatProviderProvider).loadChats();
-    container.read(messageProviderProvider).loadAll();
-
-    // alles weitere was vor App-Start fertig sein muss:
-    await initFirebase(dependencies.secureStorageService);
-    await initFullServices();
+    // Nur Lokales abwarten, damit die Chatliste im ersten Bild vollständig ist
+    final messageProvider = container.read(messageProviderProvider);
+    await Future.wait([
+      container.read(chatProviderProvider).loadChats(),
+      messageProvider.loadAll(),
+      messageProvider.loadUserId(dependencies.secureStorageService),
+    ]);
 
     dependencies.webSocketBus.on('USER_SIGNED_OUT').listen((_) {
       container.updateOverrides([
@@ -66,6 +68,10 @@ class InitService {
     });
 
     initWebSocketBusListeners(dependencies);
+
+    // Netzwerk ohne await: offline oder bei schlechtem Netz hängt der Start sonst in den Timeouts
+    unawaited(initFirebase(dependencies.secureStorageService));
+    unawaited(initFullServices());
 
     SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.edgeToEdge,
@@ -219,6 +225,6 @@ Future<void> initFullServices() async {
   //await ChatNotifications().init();
 
   webSocketService.setUrl("wss://hazelnut.synxrhyme.com/ws/");
-  await webSocketService.connect();
   webSocketService.onMessage = (data) => onMessage(data);
+  await webSocketService.connect();
 }

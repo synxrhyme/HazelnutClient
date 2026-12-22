@@ -1,4 +1,3 @@
-import "dart:convert";
 import 'package:characters/characters.dart';
 import 'package:flutter/painting.dart';
 import 'package:uuid/data.dart';
@@ -7,7 +6,6 @@ import 'package:uuid/uuid.dart';
 String sanitizeRawInput(
   String? input, {
   int maxLength = 2000,
-  bool forDisplay = false,
 }) {
   if (input == null) return '';
 
@@ -17,10 +15,6 @@ String sanitizeRawInput(
   // Zeichenbegrenzung (unicode-safe)
   if (sanitized.characters.length > maxLength) {
     sanitized = sanitized.characters.take(maxLength).toString();
-  }
-
-  if (forDisplay) {
-    sanitized = const HtmlEscape().convert(sanitized);
   }
 
   return sanitized;

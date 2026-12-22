@@ -63,7 +63,7 @@ class MessageWidget extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 3),
             child: Text(
-              sanitizeRawInput(message.senderName, maxLength: 30, forDisplay: true),
+              sanitizeRawInput(message.senderName, maxLength: 30),
               style: TextStyle(color: theme.muted, fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
@@ -89,7 +89,7 @@ class MessageWidget extends ConsumerWidget {
                 spacing: 10,
                 children: [
                   Text(
-                    sanitizeRawInput(message.text, maxLength: 65535, forDisplay: true),
+                    sanitizeRawInput(message.text, maxLength: 65535),
                     style: TextStyle(color: fg, fontSize: 15, height: 1.35),
                   ),
                   Padding(padding: const EdgeInsets.only(bottom: 1), child: meta),

@@ -44,7 +44,27 @@ class MessageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadAll() async {
+  Future<void>? _loading;
+  bool _loadAgain = false;
+
+  /// Lädt alles neu. Aufrufe während eines Ladevorgangs teilen sich einen einzigen Folgelauf.
+  Future<void> loadAll() {
+    _loadAgain = true;
+    return _loading ??= _loadUntilCurrent();
+  }
+
+  Future<void> _loadUntilCurrent() async {
+    try {
+      while (_loadAgain) {
+        _loadAgain = false;
+        await _loadOnce();
+      }
+    } finally {
+      _loading = null;
+    }
+  }
+
+  Future<void> _loadOnce() async {
     List<ChatModel> chats = await databaseService.loadAllChats();
 
     if (chats.isEmpty) {

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hazelnut_logic/auth_service.dart';
 import 'package:hazelnut_logic/chat_provider.dart';
 import 'package:hazelnut_logic/message_provider.dart';
 import 'package:hazelnut_logic/util.dart';
@@ -38,7 +37,6 @@ class _ChatListOrPlaceholderState extends ConsumerState<ChatListOrPlaceholder> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).extension<CustomColors>()!;
-    final String userId = ref.read(authServiceProvider).userId ?? "";
     final List<ChatModel> allChats = ref.watch(chatProviderProvider).chats;
     final messages = ref.watch(messageProviderProvider);
     final q = query.trim().toLowerCase();
@@ -102,7 +100,7 @@ class _ChatListOrPlaceholderState extends ConsumerState<ChatListOrPlaceholder> {
                     final MessageModel? last = list.isEmpty ? null : list.last;
                     final preview = last == null
                         ? "Keine Nachrichten"
-                        : "${last.senderId == userId ? "Du" : sanitizeRawInput(last.senderName, maxLength: 30, forDisplay: true)}: ${sanitizeRawInput(last.text, maxLength: 80, forDisplay: true)}";
+                        : "${last.senderId == messages.userId ? "Du" : sanitizeRawInput(last.senderName, maxLength: 30)}: ${sanitizeRawInput(last.text, maxLength: 80)}";
 
                     return InkWell(
                       onTap: () => Navigator.push(
