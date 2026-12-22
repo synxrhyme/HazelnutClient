@@ -7,8 +7,10 @@ import "package:hazelnut/route_observer.dart";
 import "package:flutter/material.dart";
 import "package:firebase_messaging/firebase_messaging.dart";
 import "package:hazelnut_logic/app_state_provider.dart";
+import "package:hazelnut_logic/database_service.dart";
 import "package:hazelnut/event_provider.dart";
 import "package:hazelnut_logic/loading_provider.dart";
+import "package:hazelnut_ui/pages/database_key_error_page.dart";
 import "package:hazelnut_ui/pages/main_page.dart";
 import "package:hazelnut_ui/pages/setup_page.dart";
 import "package:hazelnut_ui/theme.dart";
@@ -43,7 +45,7 @@ class _InitWrapper extends StatefulWidget {
 }
 
 class _InitWrapperState extends State<_InitWrapper> {
-  late final Future<void> _initFuture;
+  late Future<void> _initFuture;
 
   @override
   void initState() {
@@ -51,18 +53,31 @@ class _InitWrapperState extends State<_InitWrapper> {
     _initFuture = InitService.initialize();
   }
 
+  void _retry() => setState(() {
+    _initFuture = InitService.initialize();
+  });
+
+  Future<void> _resetLocalData() async {
+    await InitService.resetLocalData();
+    _retry();
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<void>(
       future: _initFuture,
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
+        // Beim erneuten Versuch behält snapshot den alten Fehler, bis das neue Future fertig ist
+        if (snapshot.hasError && snapshot.connectionState == ConnectionState.done) {
+          FlutterNativeSplash.remove(); // sonst bleibt der Startbildschirm über der Meldung
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: lightMode,
             darkTheme: darkMode,
             themeMode: ThemeMode.system,
-            home: Scaffold(body: Center(child: Text('Fehler: ${snapshot.error}'))),
+            home: snapshot.error is DatabaseKeyException
+                ? DatabaseKeyErrorPage(onRetry: _retry, onReset: _resetLocalData)
+                : Scaffold(body: Center(child: Text('Fehler: ${snapshot.error}'))),
           );
         }
 

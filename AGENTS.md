@@ -49,7 +49,7 @@ app/                          Bootstrap/Entry, Firebase, OS-Integration
   lib/init_service.dart       Dependency-Aufbau, Provider-Overrides, DB/Firebase/WS-Init
   lib/ws_message_handler.dart eingehende Server-Nachrichten
   lib/deprecated.dart         toter Code, nicht als Referenz nutzen
-packages/hazelnut_logic/      Services, Provider, WebSocket, Krypto, sqflite
+packages/hazelnut_logic/      Services, Provider, WebSocket, Krypto, SQLCipher
 packages/hazelnut_ui/         alle Screens/Widgets/Theme
 packages/hazelnut_shared/     Models, StatusCodes, navigatorKeyProvider
 ```
@@ -101,7 +101,9 @@ Abhängigkeitsrichtung: `app` → `hazelnut_ui` → `hazelnut_logic` → `hazeln
 
 ## Datenhaltung
 
-- Drei sqflite-DBs in `DatabaseService`: `chat.db` (`chats`, `chat_users`),
+- Verschlüsselt per SQLCipher, Schlüssel `dbKey` in SecureStorage. Vor jedem `openDatabase` mit
+  `password` muss `_encryptIfPlaintext` laufen: Das Plugin kann Klartext-Dateien sonst löschen.
+- Drei SQLCipher-DBs in `DatabaseService`: `chat.db` (`chats`, `chat_users`),
   `msg.db` (`messages`), `user.db` (`users`). Alle Version 1, nur `onCreate`,
   **kein `onUpgrade`** → Schemaänderungen brauchen Version-Bump + Migration.
 - `pending = 1` heißt: lokal gespeichert, vom Server noch nicht bestätigt.

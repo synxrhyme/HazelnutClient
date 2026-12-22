@@ -1,29 +1,129 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
-import 'package:sqflite/sqflite.dart';
+import 'package:hazelnut_logic/secure_storage_service.dart';
+import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:hazelnut_shared/models.dart';
 
-class DatabaseService {
-  DatabaseService._(this._preferences, this.chatDb, this.messageDb, this.userDb);
+/// Verschlüsselte Datenbanken sind da, aber ihr Schlüssel fehlt oder ist nicht lesbar.
+class DatabaseKeyException implements Exception {}
 
-  // ignore: unused_field -- will later be used for encryption of the database
-  final PreferencesService _preferences;
+class DatabaseService {
+  DatabaseService._(this.chatDb, this.messageDb, this.userDb);
 
   final Database chatDb;
   final Database messageDb;
   final Database userDb;
 
-  static Future<DatabaseService> create({required PreferencesService preferences}) async {
-    final chatDb = await _initChatDB();
-    final messageDb = await _initMessageDB();
-    final userDb = await _initUserDB();
-    return DatabaseService._(preferences, chatDb, messageDb, userDb);
+  static Future<DatabaseService> create({required SecureStorageService secureStorage}) async {
+    final key = await _loadOrCreateKey(secureStorage);
+    final chatDb = await _initChatDB(key);
+    final messageDb = await _initMessageDB(key);
+    final userDb = await _initUserDB(key);
+    return DatabaseService._(chatDb, messageDb, userDb);
   }
 
-  static Future<Database> _initChatDB() async {
+  static Future<String> _loadOrCreateKey(SecureStorageService secureStorage) async {
+    final String saved;
+    try {
+      saved = await secureStorage.getToken("dbKey");
+    } on PlatformException catch (e) {
+      debugPrint("dbKey nicht lesbar: $e");
+      throw DatabaseKeyException();
+    }
+    if (RegExp(r"^x'[0-9a-f]{64}'$").hasMatch(saved)) return saved;
+    // Nie mit falschem oder neuem Schlüssel öffnen: SQLCipher würde die vorhandenen Dateien löschen.
+    if (saved.isNotEmpty || await _hasEncryptedDatabase()) throw DatabaseKeyException();
+
+    final random = Random.secure();
+    final hex = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    // x'...' = roher 256-Bit-Schlüssel, SQLCipher überspringt damit die langsame Passwort-Ableitung
+    final key = "x'$hex'";
+    await secureStorage.saveToken("dbKey", key);
+    return key;
+  }
+
+  static Future<List<String>> _paths() async {
+    final dir = await getDatabasesPath();
+    return [for (final name in ['chat.db', 'msg.db', 'user.db']) join(dir, name)];
+  }
+
+  static Future<bool> _hasEncryptedDatabase() async {
+    for (final path in await _paths()) {
+      final file = File(path);
+      if (await file.exists() && await file.length() > 0 && !await isPlaintext(file)) return true;
+    }
+    return false;
+  }
+
+  /// Nur nach [DatabaseKeyException] aufrufen, solange keine Datenbank offen ist.
+  static Future<void> resetLocalData({
+    required SecureStorageService secureStorage,
+    required PreferencesService preferences,
+  }) async {
+    for (final path in await _paths()) {
+      await deleteDatabase(path);
+      await deleteDatabase('$path.enc');
+    }
+    await secureStorage.deleteToken("dbKey");
+
+    // Das Konto bleibt, wenn nur der Datenbankschlüssel betroffen war.
+    bool loginReadable;
+    try {
+      loginReadable = (await secureStorage.getToken("refreshToken")).isNotEmpty;
+    } on PlatformException {
+      loginReadable = false;
+    }
+    if (loginReadable) return;
+    await secureStorage.deleteAll();
+    await preferences.setBool("setupComplete", false);
+  }
+
+  @visibleForTesting
+  static Future<bool> isPlaintext(File file) async {
+    if (!await file.exists()) return false;
+    final header = await file.openRead(0, 16).expand((bytes) => bytes).toList();
+    return listEquals(header, ascii.encode('SQLite format 3\u0000'));
+  }
+
+  // Muss vor dem Öffnen mit Schlüssel laufen: SQLCipher löscht eine Datei, die nicht zum Schlüssel passt.
+  static Future<void> _encryptIfPlaintext(String path, String key) async {
+    if (!await isPlaintext(File(path))) return;
+
+    final encryptedPath = '$path.enc';
+    await deleteDatabase(encryptedPath); // Rest eines abgebrochenen Versuchs
+
+    final plain = await openDatabase(path, singleInstance: false);
+    final int version;
+    try {
+      version = await plain.getVersion();
+      await plain.execute("ATTACH DATABASE ? AS encrypted KEY ?", [encryptedPath, key]);
+      await plain.rawQuery("SELECT sqlcipher_export('encrypted')");
+      await plain.execute("PRAGMA encrypted.user_version = $version");
+      await plain.execute("DETACH DATABASE encrypted");
+    } finally {
+      await plain.close();
+    }
+
+    // Erst ersetzen, wenn sich die Kopie mit dem Schlüssel lesen lässt. Bis zum rename bleibt das Original unverändert.
+    final encrypted = await openDatabase(encryptedPath, password: key, singleInstance: false);
+    final copiedVersion = await encrypted.getVersion();
+    await encrypted.close();
+    if (copiedVersion != version) throw StateError('Verschlüsselte Kopie von $path ist unvollständig');
+    await File(encryptedPath).rename(path);
+  }
+
+  static Future<Database> _initChatDB(String key) async {
     final path = join(await getDatabasesPath(), 'chat.db');
+    await _encryptIfPlaintext(path, key);
     return openDatabase(
       path,
+      password: key,
       version: 1,
       onCreate: (db, version) async {
         await db.execute(
@@ -47,10 +147,12 @@ class DatabaseService {
     );
   }
 
-  static Future<Database> _initMessageDB() async {
+  static Future<Database> _initMessageDB(String key) async {
     final path = join(await getDatabasesPath(), 'msg.db');
+    await _encryptIfPlaintext(path, key);
     return openDatabase(
       path,
+      password: key,
       version: 1,
       onCreate: (db, version) {
         return db.execute(
@@ -69,10 +171,12 @@ class DatabaseService {
     );
   }
 
-  static Future<Database> _initUserDB() async {
+  static Future<Database> _initUserDB(String key) async {
     final path = join(await getDatabasesPath(), 'user.db');
+    await _encryptIfPlaintext(path, key);
     return openDatabase(
       path,
+      password: key,
       version: 1,
       onCreate: (db, version) {
         return db.execute(

@@ -13,6 +13,7 @@ import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/app_state_provider.dart';
 import 'package:hazelnut_logic/auth_service.dart';
 import 'package:hazelnut_logic/chat_provider.dart';
+import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/message_provider.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
@@ -80,6 +81,11 @@ class InitService {
 
     FlutterNativeSplash.remove();
   }
+
+  static Future<void> resetLocalData() async => DatabaseService.resetLocalData(
+    secureStorage: SecureStorageService(),
+    preferences: await PreferencesService.create(),
+  );
 
   static void initWebSocketBusListeners(AppDependencies dependencies) {
     dependencies.webSocketBus.on('SHOW_SNACKBAR').listen((payload) {

@@ -12,7 +12,7 @@ import 'package:hazelnut_logic/app_dependencies.dart';
 Future<AppDependencies> createDependencies(GlobalKey<NavigatorState> navigatorKey) async {
   final secureStorageService = SecureStorageService();
   final prefsService = await PreferencesService.create();
-  final databaseService = await DatabaseService.create(preferences: prefsService);
+  final databaseService = await DatabaseService.create(secureStorage: secureStorageService);
 
   final cryptoService = CryptoService();
   final handshake = WebSocketHandshake(cryptoService: cryptoService);
