@@ -188,7 +188,7 @@ Future<void> initFirebase(SecureStorageService secureStorage) async {
     return;
   }
 
-  // Vordergrund-Pushes: Zähler hochzählen + lokale Notification (Hintergrund: firebaseBackgroundMessageHandler)
+  // Vordergrund-Pushes: nur Zähler hochzählen, keine Notification (Hintergrund: firebaseBackgroundMessageHandler)
   await ChatNotifications(container.read(appDependenciesProvider).prefsService).init();
 
   final FirebaseMessaging messaging = FirebaseMessaging.instance;

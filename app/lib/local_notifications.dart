@@ -71,7 +71,7 @@ class ChatNotifications {
     final current = routeObserver.currentRoute;
 
     if (current?.settings.name == "chatId_$chatId") {
-      debugPrint("Message received in current chat, not showing notification: $chatId");
+      debugPrint("Message received in current chat, not counting: $chatId");
       return;
     }
 
@@ -82,22 +82,8 @@ class ChatNotifications {
     await preferencesService.setInt(key, newCount);
 
     rebuildNotificationNumberTrigger.value++;
+    // Bei offener App keine Systembenachrichtigung, das Badge in der Chatliste genügt
     cancelChatNotifications(chatId, false);
-
-    _localNotifications.show(
-      chatId,
-      data["title"] ?? "Neue Nachricht",
-      "Du hast $newCount neue Nachricht${newCount > 1 ? "en" : ""} in ${message.data["chatName"]}",
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          'default_channel_id',
-          'Standard',
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@drawable/notification_icon',
-        ),
-      ),
-    );
   }
 
   Future<void> printAllActiveNotifications() async {
