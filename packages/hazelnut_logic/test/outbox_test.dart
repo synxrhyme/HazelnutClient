@@ -1,0 +1,212 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hazelnut_logic/crypto_service.dart';
+import 'package:hazelnut_logic/database_service.dart';
+import 'package:hazelnut_logic/preferences_service.dart';
+import 'package:hazelnut_logic/secure_storage_service.dart';
+import 'package:hazelnut_logic/websocket_bus.dart';
+import 'package:hazelnut_logic/websocket_handshake.dart';
+import 'package:hazelnut_logic/websocket_service.dart';
+import 'package:hazelnut_shared/models.dart';
+
+final _key = Uint8List(32);
+final _crypto = CryptoService();
+
+class _Db implements DatabaseService {
+  final Map<String, MessageModel> rows = {};
+
+  void add(String id, {String? text}) => rows[id] = MessageModel(
+      messageId: id, chatId: 1, text: text ?? id, senderId: "u", senderName: "U",
+      sentTimestamp: "", receivedTimestamp: "", pending: 1);
+
+  List<String> get pending => [for (final m in rows.values) if (m.pending == 1) m.messageId];
+
+  @override
+  Future<List<MessageModel>?> getPendingMessages() async {
+    final p = rows.values.where((m) => m.pending == 1).toList();
+    return p.isEmpty ? null : p;
+  }
+
+  @override
+  Future<void> markMessageSent(String messageId) async => rows[messageId]?.pending = 0;
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Storage implements SecureStorageService {
+  @override
+  Future<String> getToken(String key) async => key;
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Prefs implements PreferencesService {
+  @override
+  Future<bool?> getBool(String key) async => true;
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// Kein echter Schlüsselaustausch: fester Session-Key, der Server antwortet sofort.
+class _Handshake implements WebSocketHandshake {
+  late Function(String) _send;
+  @override
+  void setSendMessage(Function(String) sendMessage) => _send = sendMessage;
+  @override
+  Future<void> initiate() async => _send(jsonEncode({"type": "key_exchange"}));
+  @override
+  Uint8List? getSessionKey() => _key;
+  @override
+  void reset() {}
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// Verhält sich wie der Hazelnut-Server: nacheinander abarbeiten, bei "gift" Verbindung schließen.
+class _Server {
+  late HttpServer http;
+  final List<String> received = [];
+  int logins = 0;
+  int open = 0;
+  int maxUnanswered = 0;
+  bool answer = true;
+
+  Future<void> start() async {
+    http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    http.listen((req) async {
+      final ws = await WebSocketTransformer.upgrade(req);
+      open++;
+      var closed = false;
+      var unanswered = 0;
+      Future<void> reply(Map<String, dynamic> m) async {
+        final enc = await _crypto.encryptAES(_key, jsonEncode(m));
+        if (!closed) ws.add(jsonEncode(enc));
+      }
+
+      ws.listen((raw) async {
+        final frame = jsonDecode(raw as String);
+        if (frame["type"] == "ping") return ws.add(jsonEncode({"type": "pong"}));
+        if (frame["type"] == "key_exchange") return reply({"header": "handshake_response", "statusCode": 0});
+        final msg = jsonDecode(await _crypto.decryptAES(_key, Map<String, dynamic>.from(frame)));
+        if (closed) return;
+        if (msg["header"] == "auth") {
+          logins++;
+          return reply({"header": "auth_response", "statusCode": 0});
+        }
+        if (msg["header"] != "new_message") return;
+        if (msg["body"]["text"] == "gift") {
+          closed = true;
+          await ws.close();
+          return;
+        }
+        received.add(msg["body"]["messageId"]);
+        if (msg["body"]["text"] == "fremd") {
+          return reply({"header": "message_response", "statusCode": 400, "body": {"messageId": msg["body"]["messageId"]}});
+        }
+        unanswered++;
+        if (unanswered > maxUnanswered) maxUnanswered = unanswered;
+        if (!answer) return;
+        await Future.delayed(const Duration(milliseconds: 5));
+        unanswered--;
+        await reply({"header": "message_response", "statusCode": 0, "body": {"messageId": msg["body"]["messageId"]}});
+      }, onDone: () { closed = true; open--; });
+    });
+  }
+}
+
+Future<void> _until(bool Function() ok, {int seconds = 20}) async {
+  final end = DateTime.now().add(Duration(seconds: seconds));
+  while (!ok() && DateTime.now().isBefore(end)) {
+    await Future.delayed(const Duration(milliseconds: 20));
+  }
+}
+
+void main() {
+  late _Server server;
+  late _Db db;
+  late WebSocketService service;
+
+  setUp(() async {
+    server = _Server();
+    await server.start();
+    db = _Db();
+    final bus = WebSocketBus();
+    service = WebSocketService(
+      webSocketBus: bus, secureStorage: _Storage(), preferences: _Prefs(),
+      databaseService: db, handshake: _Handshake(), cryptoService: _crypto,
+    );
+    bus.on("AUTHENTICATE").listen((_) => service.sendRaw(jsonEncode({"header": "auth", "body": {}})));
+    service.setUrl("ws://127.0.0.1:${server.http.port}");
+  });
+
+  tearDown(() async {
+    await service.close(true);
+    await server.http.close(force: true);
+  });
+
+  test("300 Offline-Nachrichten kommen einzeln, vollständig und in Reihenfolge an", () async {
+    final ids = List.generate(300, (i) => "m$i");
+    ids.forEach(db.add);
+    await service.connect();
+    await _until(() => db.pending.isEmpty);
+    expect(server.received, ids);
+    expect(db.pending, isEmpty);
+    expect(server.maxUnanswered, 1);
+  });
+
+  test("vom Server abgelehnte Nachricht blockiert die folgenden nicht und führt zu keiner Reconnect-Schleife", () async {
+    db.add("a");
+    db.add("b", text: "gift");
+    db.add("c");
+    await service.connect();
+    await _until(() => server.logins >= 4);
+    await _until(() => service.isAuthReady);
+    expect(server.received.toSet(), {"a", "c"});
+    expect(db.pending, ["b"]);
+
+    final logins = server.logins;
+    await Future.delayed(const Duration(seconds: 5));
+    expect(server.logins, logins);
+
+    // Neue Nachrichten gehen weiter raus
+    db.add("d");
+    await service.sendMessage(jsonEncode({"header": "new_message", "body": {}}));
+    await _until(() => server.received.contains("d"), seconds: 3);
+    expect(server.received, contains("d"));
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
+  test("abgelehnt mit Statuscode: nächste Nachricht folgt ohne Reconnect", () async {
+    db.add("a", text: "fremd");
+    db.add("b");
+    await service.connect();
+    await _until(() => !db.pending.contains("b"), seconds: 5);
+    expect(server.received, ["a", "b"]);
+    expect(db.pending, ["a"]);
+    expect(server.logins, 1);
+  });
+
+  test("zu große Nachricht wird nie gesendet", () async {
+    db.add("gross", text: "x" * 9000);
+    db.add("klein");
+    await service.connect();
+    await _until(() => server.received.contains("klein"), seconds: 5);
+    expect(server.received, ["klein"]);
+    expect(service.isAuthReady, isTrue);
+  });
+
+  test("Verbindungsabbruch vor der Bestätigung: Nachricht wird nach dem Reconnect erneut gesendet", () async {
+    server.answer = false;
+    db.add("a");
+    await service.connect();
+    await _until(() => server.received.isNotEmpty);
+    server.answer = true;
+    await service.close(false);
+    await _until(() => db.pending.isEmpty, seconds: 10);
+    expect(server.received, ["a", "a"]);
+    expect(server.open, 1);
+  });
+}

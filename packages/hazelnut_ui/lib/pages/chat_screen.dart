@@ -76,6 +76,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (text.isEmpty) return;
 
     final safeMessage = sanitizeRawInput(text, maxLength: 65536);
+    // Server nimmt nur 10-KB-Frames: verschlüsselt + base64 (4/3) + Token/Metadaten passen damit sicher rein
+    if (utf8.encode(jsonEncode(safeMessage)).length > 6000) {
+      ref.read(appDependenciesProvider).webSocketBus.emit("SHOW_SNACKBAR", {
+        "severity": "error",
+        "title": "Nachricht ist zu lang",
+      });
+      return;
+    }
+
     final timestamp = DateTime.now().toUtc();
 
     final messageData = {

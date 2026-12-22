@@ -80,8 +80,8 @@ Abhängigkeitsrichtung: `app` → `hazelnut_ui` → `hazelnut_logic` → `hazeln
   HKDF-SHA256, Salt 32 Nullbytes, Info `mlkem768-hkdf-aes256gcm-v1`.
 - `sendRaw()` = ohne Auth-Header (Handshake, `auth`, `auth_request`,
   `refresh_request`). `sendMessage()` = hängt `authToken` + `userId` an. Falsche
-  Methode bricht Auth/Handshake. Offline-Nachrichten liegen in getrennten Queues
-  und werden nach Reconnect aus `msg.db` nachgeholt.
+  Methode bricht Auth/Handshake. `new_message` geht immer aus `msg.db` raus
+  (`_sendNextPending`): einzeln, die nächste erst nach `message_response`.
 - Envelope `{header, body}`. Antworten nutzen `status` (Auth/Handshake) bzw.
   `statusCode` (App). In `onMessage` **zuerst** `authStatusCode` prüfen
   (Refresh/Signout + `return`), erst danach `statusCode` (siehe `TODO.md`).

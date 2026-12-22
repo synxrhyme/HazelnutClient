@@ -270,15 +270,9 @@ void onMessage(Map<String, dynamic> data) async {
 
     case "message_response": {
       switch (data["statusCode"]) {
-        case StatusCodes.SUCCESS: {
-          debugPrint("Message sent successfully, updating pending status");
-          databaseService.markMessageSent(data["body"]["messageId"]);
-          messageProvider.loadAll();
-          break;
-        }
-
+        // DB-Status hat WebSocketService schon aktualisiert
+        case StatusCodes.SUCCESS:
         case StatusCodes.MESSAGE_ID_TAKEN: {
-          await databaseService.replaceMessageId(data["body"]["oldMessageId"], data["body"]["newMessageId"]);
           messageProvider.loadAll();
           break;
         }

@@ -1,6 +1,5 @@
 - split status code logic: first check authCode then status code !!! IMPORTANT !!!
 
-- fix "message sending" queue when offline (some not sending)
 - add "new user in chat" broadcast (serverside) to update member list client side
 - fix notifications in push notifications
 

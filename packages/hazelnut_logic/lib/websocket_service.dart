@@ -54,8 +54,21 @@ class WebSocketService {
 
   set authReady(bool value) {
     _authReady = value;
+    if (!value) _inFlightId = null;
     if (_authReady) _flushQueues();
   }
+
+  // Der Server verwirft größere Frames (maxPayload 10 KB)
+  static const int maxFrameBytes = 10 * 1024;
+  static const int _maxRejections = 3;
+
+  // Outbox: pending-Nachrichten aus msg.db, immer nur eine unbestätigte unterwegs
+  String? _inFlightId;
+  DateTime? _inFlightSince;
+  bool _sendingPending = false;
+  bool _sendPendingAgain = false;
+  // Wie oft der Server bei einer Nachricht die Verbindung geschlossen hat (nur bis zum App-Neustart)
+  final Map<String, int> _rejections = {};
 
   Timer? _reconnectTimer;
   Timer? _pingTimer;
@@ -71,12 +84,20 @@ class WebSocketService {
 
   // ── Private: verschlüsseln + direkt senden ───────────────────────────────
   // Kein Queue-Check, kein Auth. Interner Basisbaustein für sendRaw/sendMessage.
-  Future<void> _sendEncrypted(String raw) async {
+  // false = Frame zu groß, wird nie gesendet.
+  Future<bool> _sendEncrypted(String raw) async {
+    final socket = _socket;
     final key = handshake.getSessionKey();
-    if (_socket == null || !_connected || key == null) return;
+    if (socket == null || !_connected || key == null) return true;
 
-    final encrypted = await cryptoService.encryptAES(key, raw);
-    _socket!.add(jsonEncode(encrypted));
+    final frame = jsonEncode(await cryptoService.encryptAES(key, raw));
+    if (frame.length > maxFrameBytes) {
+      debugPrint("[WebSocket] Frame zu groß (${frame.length} Bytes), nicht gesendet");
+      return false;
+    }
+    // Reconnect während des Verschlüsselns: Key passt nicht mehr zum neuen Socket
+    if (identical(socket, _socket)) socket.add(frame);
+    return true;
   }
 
   // ── Public: verschlüsselt senden, kein Auth-Header ───────────────────────
@@ -94,44 +115,90 @@ class WebSocketService {
   // Für alle normalen App-Nachrichten nach dem Login. Hängt authToken und
   // userId aus dem SecureStorage an bevor verschlüsselt wird.
   Future<void> sendMessage(String raw) async {
+    // new_message liegt als pending in msg.db und geht immer von dort raus
+    if (jsonDecode(raw)["header"] == "new_message") return _sendNextPending();
+
     if (!_connected || !_transportReady || !_authReady || _forceClosed) {
-      // new_message nicht queuen: liegt als pending in msg.db und wird beim Flush von dort gesendet
-      if (jsonDecode(raw)["header"] == "new_message") return;
       if (!_authQueue.contains(raw)) _authQueue.addLast(raw);
       return;
     }
     await _sendWithAuth(raw);
   }
 
-  Future<void> _sendWithAuth(String raw) async {
+  Future<bool> _sendWithAuth(String raw) async {
     final msg = jsonDecode(raw) as Map<String, dynamic>;
     msg["authToken"] = await secureStorage.getToken("authToken");
     msg["userId"]    = await secureStorage.getToken("userId");
-    await _sendEncrypted(jsonEncode(msg));
+    return _sendEncrypted(jsonEncode(msg));
   }
 
   // ── Queue-Flush ───────────────────────────────────────────────────────────
   Future<void> _flushQueues() async {
-    // Raw-Queue: direkt verschlüsselt senden, kein Auth
-    while (_rawQueue.isNotEmpty && _transportReady && _connected) {
-      await _sendEncrypted(_rawQueue.removeFirst());
-    }
+    // Liegengebliebene Logins/Refreshes sind nach dem Login überholt; der Server
+    // würde bei ihnen die Verbindung schließen
+    _rawQueue.clear();
 
     // Auth-Queue: Auth-Header anhängen, dann verschlüsselt senden
     while (_authQueue.isNotEmpty && _authReady && _connected) {
       await _sendWithAuth(_authQueue.removeFirst());
     }
 
-    // Pending messages aus der DB (immer mit Auth, da post-login)
-    final pendingMessages = await databaseService.getPendingMessages();
-    if (pendingMessages == null) return;
+    await _sendNextPending();
+  }
 
-    for (final msg in pendingMessages) {
-      await sendMessage(jsonEncode({
-        "header": "new_message",
-        "body":   msg.exportJson(),
-      }));
+  // ── Outbox ────────────────────────────────────────────────────────────────
+  // Sendet die nächste pending-Nachricht. Weiter geht es mit message_response,
+  // nach dem nächsten Login oder spätestens mit dem Ping-Timer.
+  Future<void> _sendNextPending() async {
+    if (_sendingPending) {
+      _sendPendingAgain = true;
+      return;
     }
+    if (!_authReady || _inFlightId != null) return;
+
+    _sendingPending = true;
+    try {
+      final pending = (await databaseService.getPendingMessages() ?? [])
+          .where((m) => (_rejections[m.messageId] ?? 0) < _maxRejections)
+          .toList();
+      if (pending.isEmpty || !_authReady) return;
+
+      // Abgelehnte zuletzt, damit sie die anderen nicht blockieren
+      final next = pending.firstWhere((m) => !_rejections.containsKey(m.messageId), orElse: () => pending.first);
+      _inFlightId = next.messageId;
+      _inFlightSince = DateTime.now();
+
+      if (!await _sendWithAuth(jsonEncode({"header": "new_message", "body": next.exportJson()}))) {
+        _rejections[next.messageId] = _maxRejections;
+        _inFlightId = null;
+        _sendPendingAgain = true;
+      }
+    } catch (e) {
+      debugPrint("[WebSocket] Pending-Nachricht nicht gesendet: $e");
+    } finally {
+      _sendingPending = false;
+      if (_sendPendingAgain) {
+        _sendPendingAgain = false;
+        unawaited(_sendNextPending());
+      }
+    }
+  }
+
+  Future<void> _handleMessageResponse(Map<String, dynamic> data) async {
+    switch (data["statusCode"]) {
+      case StatusCodes.SUCCESS:
+        await databaseService.markMessageSent(data["body"]["messageId"]);
+      case StatusCodes.MESSAGE_ID_TAKEN:
+        await databaseService.replaceMessageId(data["body"]["oldMessageId"], data["body"]["newMessageId"]);
+      case StatusCodes.CHAT_NOT_FOUND:
+      case StatusCodes.NOT_CHAT_MEMBER:
+        // Endgültig abgelehnt: in dieser Sitzung nicht erneut senden
+        _rejections[data["body"]["messageId"]] = _maxRejections;
+      default:
+        return; // bleibt pending: Refresh → nächster Login, Serverfehler → Ping-Timer
+    }
+    _inFlightId = null;
+    unawaited(_sendNextPending());
   }
 
   // ── Connect ───────────────────────────────────────────────────────────────
@@ -153,10 +220,11 @@ class WebSocketService {
       _startPing();
       await handshake.initiate();
 
-      _socket!.listen(
-        _onMessage,
-        onDone:       _onDisconnected,
-        onError:      (_) => _onDisconnected(),
+      // Ein alter Socket kann sich noch melden, wenn der neue schon steht → ignorieren
+      socket.listen(
+        (message) { if (identical(socket, _socket)) _onMessage(message); },
+        onDone:       () => _onDisconnected(socket),
+        onError:      (_) => _onDisconnected(socket),
         cancelOnError: false,
       );
     } catch (e) {
@@ -218,7 +286,10 @@ class WebSocketService {
               "body": { "type": "signup" }
             };
 
-            sendRaw(jsonEncode(authPayload));
+            await sendRaw(jsonEncode(authPayload));
+            while (_rawQueue.isNotEmpty && _connected) {
+              await _sendEncrypted(_rawQueue.removeFirst());
+            }
           }
         }
 
@@ -276,6 +347,12 @@ class WebSocketService {
         break;
       }
 
+      case "message_response": {
+        await _handleMessageResponse(data);
+        onMessage?.call(data);
+        break;
+      }
+
       default:
         onMessage?.call(data);
     }
@@ -291,10 +368,15 @@ class WebSocketService {
 
       final diff = DateTime.now().difference(_lastPongTime ?? DateTime.now());
       if (diff.inSeconds > 30) {
-        _socket?.close();
-        _onDisconnected();
+        final socket = _socket!;
+        socket.close();
+        _onDisconnected(socket);
         return;
       }
+
+      // Antwort ausgeblieben oder Serverfehler: erneut senden (Server erkennt Wiederholungen)
+      if (_inFlightId != null && DateTime.now().difference(_inFlightSince!).inSeconds >= 15) _inFlightId = null;
+      _sendNextPending();
 
       try {
         _socket!.add(jsonEncode({"type": "ping"}));
@@ -303,8 +385,15 @@ class WebSocketService {
   }
 
   // ── Disconnect / Reconnect ────────────────────────────────────────────────
-  void _onDisconnected() {
-    if (_forceClosed) return;
+  void _onDisconnected(WebSocket socket) {
+    if (_forceClosed || !identical(socket, _socket)) return;
+
+    // Vom Server geschlossen, während eine Nachricht unterwegs war (z. B. Chat gelöscht)
+    final id = _inFlightId;
+    if (id != null && socket.closeCode == WebSocketStatus.noStatusReceived) {
+      _rejections[id] = (_rejections[id] ?? 0) + 1;
+    }
+
     _connected = false;
     _socket    = null;
     authReady = false;
@@ -335,13 +424,16 @@ class WebSocketService {
     authReady = false;
     _transportReady = false;
 
-    await _socket?.close();
+    // Vor dem await zurücksetzen: der Reconnect kann schneller sein als das Schließen
+    final socket = _socket;
     _socket    = null;
     _connected = false;
     _connecting = false;
     handshake.reset();
 
     webSocketBus.emit("DIS-AUTHENTICATE", {});
+    _startReconnectLoop();
+    await socket?.close();
   }
 
   /// Token abgelaufen/ungültig: Refresh anstoßen und die abgewiesene Aktion
