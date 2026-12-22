@@ -22,6 +22,11 @@ class _Db implements DatabaseService {
       messageId: id, chatId: 1, text: text ?? id, senderId: "u", senderName: "U",
       sentTimestamp: "", receivedTimestamp: "", pending: 1);
 
+  List<String> unconfirmedReads = [];
+
+  @override
+  Future<List<String>> getUnconfirmedReads(String ownUserId) async => unconfirmedReads;
+
   List<String> get pending => [for (final m in rows.values) if (m.pending == 1) m.messageId];
 
   @override
@@ -70,6 +75,7 @@ class _Handshake implements WebSocketHandshake {
 class _Server {
   late HttpServer http;
   final List<String> received = [];
+  final List<List<dynamic>> reads = [];
   int logins = 0;
   int open = 0;
   int maxUnanswered = 0;
@@ -97,6 +103,7 @@ class _Server {
           logins++;
           return reply({"header": "auth_response", "statusCode": 0});
         }
+        if (msg["header"] == "read_message") reads.add(msg["body"]["messageIds"]);
         if (msg["header"] != "new_message") return;
         if (msg["body"]["text"] == "gift") {
           closed = true;
@@ -208,5 +215,18 @@ void main() {
     await _until(() => db.pending.isEmpty, seconds: 10);
     expect(server.received, ["a", "a"]);
     expect(server.open, 1);
+  });
+
+  test("Lesebestätigungen: offline nichts senden, danach in Paketen unter dem Frame-Limit", () async {
+    db.unconfirmedReads = List.generate(250, (i) => "0190a000-0000-7000-8000-${"$i".padLeft(12, "0")}");
+    await service.sendReadReceipts();
+    await service.connect();
+    await _until(() => service.isAuthReady);
+    expect(server.reads, isEmpty);
+
+    await service.sendReadReceipts();
+    await _until(() => server.reads.length >= 3, seconds: 5);
+    expect([for (final r in server.reads) r.length], [100, 100, 50]);
+    expect(server.reads.expand((r) => r), db.unconfirmedReads);
   });
 }

@@ -50,6 +50,10 @@ class MessageModel {
   
   int pending = 1;
 
+  /// Eigene Nachricht: 0 = gesendet, 1 = von allen empfangen, 2 = von allen gelesen.
+  /// Fremde Nachricht: 0 = ungelesen, 1 = gelesen, 2 = gelesen und vom Server bestätigt.
+  final int status;
+
   MessageModel({
     required this.messageId,
     required this.chatId,
@@ -59,6 +63,7 @@ class MessageModel {
     required this.sentTimestamp,
     required this.receivedTimestamp,
     required this.pending,
+    this.status = 0,
   });
 
   factory MessageModel.fromJson(Map<String, dynamic> json) {
@@ -71,6 +76,7 @@ class MessageModel {
       senderName:        json["senderName"],
       sentTimestamp:     json["sentTimestamp"],
       receivedTimestamp: "",
+      status:            json["status"] ?? 0,
     );
   }
 
@@ -84,6 +90,7 @@ class MessageModel {
       "text":              text,
       "sentTimestamp":     sentTimestamp,
       "receivedTimestamp": receivedTimestamp,
+      "status":            status,
     };
   }
 }

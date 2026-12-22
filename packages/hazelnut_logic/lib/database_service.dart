@@ -153,7 +153,9 @@ class DatabaseService {
     return openDatabase(
       path,
       password: key,
-      version: 1,
+      version: 2,
+      onUpgrade: (db, oldVersion, newVersion) =>
+          db.execute("ALTER TABLE messages ADD COLUMN status INTEGER NOT NULL DEFAULT 0"),
       onCreate: (db, version) {
         return db.execute(
           "CREATE TABLE messages("
@@ -164,7 +166,8 @@ class DatabaseService {
             "senderName TEXT,"
             "text TEXT,"
             "sentTimestamp TEXT,"
-            "receivedTimestamp TEXT"
+            "receivedTimestamp TEXT,"
+            "status INTEGER NOT NULL DEFAULT 0"
           ")",
         );
       },
@@ -198,6 +201,27 @@ class DatabaseService {
       where: "messageId = ?",
       whereArgs: [messageId]
     );
+  }
+
+  // Haken der eigenen Nachrichten; nie zurücksetzen, Meldungen können sich überholen
+  Future<void> applyReceipts(List<dynamic> receipts) async {
+    final batch = messageDb.batch();
+    for (final dynamic r in receipts) {
+      batch.rawUpdate("UPDATE messages SET status = ? WHERE messageId = ? AND status < ?", [r["status"], r["messageId"], r["status"]]);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<void> markChatRead(int chatId, String ownUserId) async {
+    await messageDb.update("messages", {"status": 1},
+        where: "chatId = ? AND senderId != ? AND status = 0", whereArgs: [chatId, ownUserId]);
+  }
+
+  // Gelesen, aber vom Server noch nicht bestätigt
+  Future<List<String>> getUnconfirmedReads(String ownUserId) async {
+    final rows = await messageDb.query("messages",
+        columns: ["messageId"], where: "senderId != ? AND status = 1", whereArgs: [ownUserId]);
+    return [for (final row in rows) row["messageId"] as String];
   }
 
   Future<void> insertChatIntoDb(ChatModel chat) async {

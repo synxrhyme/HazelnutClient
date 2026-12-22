@@ -132,6 +132,20 @@ class WebSocketService {
     return _sendEncrypted(jsonEncode(msg));
   }
 
+  // Meldet gelesene, noch unbestätigte Nachrichten. Offline passiert nichts:
+  // nach dem Login stößt sync_messages_response den Versand erneut an.
+  Future<void> sendReadReceipts() async {
+    if (!_authReady) return;
+    final ids = await databaseService.getUnconfirmedReads(await secureStorage.getToken("userId"));
+    // 100 IDs passen sicher in einen 10-KB-Frame
+    for (var i = 0; i < ids.length; i += 100) {
+      await sendMessage(jsonEncode({
+        "header": "read_message",
+        "body":   { "messageIds": ids.skip(i).take(100).toList() },
+      }));
+    }
+  }
+
   // ── Queue-Flush ───────────────────────────────────────────────────────────
   Future<void> _flushQueues() async {
     // Liegengebliebene Logins/Refreshes sind nach dem Login überholt; der Server

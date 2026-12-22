@@ -24,7 +24,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen> {
+class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObserver {
   final TextEditingController _controller = TextEditingController();
 
   late final SecureStorageService secureStorage;
@@ -37,6 +37,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     secureStorage = ref.watch(appDependenciesProvider).secureStorageService;
     preferencesService = ref.watch(appDependenciesProvider).prefsService;
     databaseService = ref.watch(appDependenciesProvider).databaseService;
@@ -59,8 +60,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     rebuildNotificationNumberTrigger.value++;
   }
 
+  // Absendern melden, dass die Nachrichten dieses Chats gelesen sind, aber nur, wenn man sie wirklich sieht
+  Future<void> _reportRead() async {
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    await databaseService.markChatRead(widget.chatId, await secureStorage.getToken("userId"));
+    await webSocketService.sendReadReceipts();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _reportRead();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _markRead(); // auch beim Verlassen: im offenen Chat angekommene Nachrichten gelten als gelesen
     super.dispose();
   }
@@ -138,6 +152,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context).extension<CustomColors>()!;
     final FocusNode focusNode = FocusNode();
+
+    // Nach jedem Laden (Öffnen, neue Nachricht, Sync)
+    ref.listen(messageProviderProvider, (_, _) => _reportRead());
 
     // watch statt initState-Referenz: loadChats() (z. B. chat_member_joined) baut neu, Drawer lädt Nutzer neu
     final List<ChatModel>  chats  = ref.watch(chatProviderProvider).chats;

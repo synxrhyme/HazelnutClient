@@ -26,18 +26,22 @@ class MessageWidget extends ConsumerWidget {
     const r = Radius.circular(16);
     const tail = Radius.circular(5);
 
+    // Die eigene Blase ist hell im Dark Mode und dunkel im Light Mode → jeweils das Grün des anderen Modus
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (IconData icon, Color iconColor, String iconLabel) = switch (message) {
+      MessageModel(pending: 1) => (Icons.schedule_rounded, fg.withAlpha(190), "wird gesendet"),
+      MessageModel(status: 2)  => (Icons.done_all_rounded, dark ? const Color(0xFF3D8C1E) : const Color(0xFF6CD23A), "gelesen"),
+      MessageModel(status: 1)  => (Icons.done_all_rounded, fg.withAlpha(190), "empfangen"),
+      _                        => (Icons.check_rounded, fg.withAlpha(190), "gesendet"),
+    };
+
     final meta = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(clockTime(message.sentTimestamp), style: TextStyle(color: fg.withAlpha(190), fontSize: 11)),
         if (mine) ...[
           const SizedBox(width: 3),
-          Icon(
-            message.pending == 1 ? Icons.schedule_rounded : Icons.check_rounded,
-            size: 13,
-            color: fg.withAlpha(190),
-            semanticLabel: message.pending == 1 ? "wird gesendet" : "gesendet",
-          ),
+          Icon(icon, size: 13, color: iconColor, semanticLabel: iconLabel),
         ],
       ],
     );

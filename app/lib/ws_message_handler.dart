@@ -101,6 +101,13 @@ void onMessage(Map<String, dynamic> data) async {
       }
       if (chats.isNotEmpty) chatProvider.loadChats();
 
+      final List<dynamic> receipts = (data["body"]?["receipts"] as List<dynamic>?) ?? [];
+      if (receipts.isNotEmpty) {
+        await databaseService.applyReceipts(receipts);
+        messageProvider.loadAll();
+      }
+      webSocketService.sendReadReceipts(); // offline Gelesenes nachmelden
+
       final List<dynamic> messages = (data["body"]?["messages"] as List<dynamic>?) ?? [];
       if (messages.isEmpty) break;
 
@@ -283,6 +290,21 @@ void onMessage(Map<String, dynamic> data) async {
 
     case "received_message_response": {
       // Server antwortet hier nur bei Auth-Fehlern — die werden oben zentral behandelt.
+    }
+
+    // Neuer Haken-Stand eigener Nachrichten. body: { receipts[] { messageId, status }, receiversList }
+    case "message_receipts": {
+      await databaseService.applyReceipts(data["body"]["receipts"] as List<dynamic>);
+      messageProvider.loadAll();
+      break;
+    }
+
+    // Server hat unsere Lesebestätigungen gespeichert → nicht erneut melden
+    case "read_message_response": {
+      await databaseService.applyReceipts([
+        for (final id in data["body"]["messageIds"] as List<dynamic>) {"messageId": id, "status": 2},
+      ]);
+      break;
     }
 
     case "broadcast_message": {

@@ -86,11 +86,11 @@ Abhängigkeitsrichtung: `app` → `hazelnut_ui` → `hazelnut_logic` → `hazeln
   `statusCode` (App). In `onMessage` **zuerst** `authStatusCode` prüfen
   (Refresh/Signout + `return`), erst danach `statusCode` (siehe `TODO.md`).
 - Client→Server: `auth`, `auth_request`, `refresh_request`, `create_chat`,
-  `join_chat`, `new_message`, `received_message`, `sync_messages`.
+  `join_chat`, `new_message`, `received_message`, `read_message`, `sync_messages`.
 - Server→Client: `handshake_response`, `auth_response`, `refresh_response`,
   `registration_response`, `chat_creation_response`, `join_response`,
   `message_response`, `broadcast_message`, `chat_member_joined`,
-  `sync_messages_response`.
+  `sync_messages_response`, `message_receipts`, `read_message_response`.
   Ein `received_message_response` gibt es **nicht**; auf `received_message` folgt
   serverseitig nur ein verschlüsseltes `null`.
 - Message-IDs sind UUIDv7-Strings (Client `generateUniqueMessageId`, Server `uuidv7`);
