@@ -212,8 +212,9 @@ class DatabaseService {
     await batch.commit(noResult: true);
   }
 
-  Future<void> markChatRead(int chatId, String ownUserId) async {
-    await messageDb.update("messages", {"status": 1},
+  /// Liefert, wie viele Nachrichten neu als gelesen markiert wurden.
+  Future<int> markChatRead(int chatId, String ownUserId) {
+    return messageDb.update("messages", {"status": 1},
         where: "chatId = ? AND senderId != ? AND status = 0", whereArgs: [chatId, ownUserId]);
   }
 

@@ -18,11 +18,11 @@ class NotificationsReceivedIcon extends ConsumerWidget {
     return ValueListenableBuilder(
       valueListenable: rebuildNotificationNumberTrigger,
       builder: (context, _, _) {
-        // Ungelesen = fremde Nachrichten nach dem letzten Öffnen des Chats (ISO-UTC-Strings sind lexikografisch sortierbar)
+        // Ungelesen = wie bei den Haken (status 0), aber ohne den Verlauf von vor dem Beitritt (Lesemarke, siehe markHistoryRead)
         final since = prefs.getString("read_$chatId") ?? "";
         final unread = messages
             .messagesForChat(chatId)
-            .where((m) => m.senderId != messages.userId && m.sentTimestamp.compareTo(since) > 0)
+            .where((m) => m.senderId != messages.userId && m.status == 0 && m.sentTimestamp.compareTo(since) > 0)
             .length;
         if (unread == 0) return const SizedBox.shrink();
 

@@ -50,22 +50,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     // Kein Neuladen nötig: jede Änderung an msg.db aktualisiert den MessageProvider
     Future.microtask(() async {
       _reportRead();
-      await _markRead();
       await preferencesService.setInt("chat_${widget.chatId}", 0);
       rebuildNotificationNumberTrigger.value++;
       await FlutterLocalNotificationsPlugin().cancel(widget.chatId);
     });
   }
 
-  Future<void> _markRead() async {
-    await preferencesService.setString("read_${widget.chatId}", DateTime.now().toUtc().toIso8601String());
-    rebuildNotificationNumberTrigger.value++;
-  }
-
   // Absendern melden, dass die Nachrichten dieses Chats gelesen sind, aber nur, wenn man sie wirklich sieht
   Future<void> _reportRead() async {
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
-    await databaseService.markChatRead(widget.chatId, await secureStorage.getToken("userId"));
+    final changed = await databaseService.markChatRead(widget.chatId, await secureStorage.getToken("userId"));
+    if (changed > 0) messageProvider.loadChat(widget.chatId); // Badge
     await webSocketService.sendReadReceipts();
   }
 
@@ -79,7 +74,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     _focusNode.dispose();
-    _markRead(); // auch beim Verlassen: im offenen Chat angekommene Nachrichten gelten als gelesen
     super.dispose();
   }
 

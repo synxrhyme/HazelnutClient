@@ -38,14 +38,14 @@ class _Messages extends MessageProvider {
   String? get userId => "ich";
   @override
   List<MessageModel> messagesForChat(int chatId) => [
-    for (final (sender, day) in [("andere", 1), ("andere", 3), ("andere", 4), ("ich", 5)])
+    for (final (sender, day, status) in [("andere", 1, 0), ("andere", 3, 0), ("andere", 4, 0), ("ich", 5, 0), ("andere", 5, 1), ("andere", 5, 2)])
       MessageModel(messageId: "$day", chatId: chatId, text: "", senderId: sender, senderName: "",
-          sentTimestamp: "2026-12-0${day}T10:00:00.000Z", receivedTimestamp: "", pending: 0),
+          sentTimestamp: "2026-12-0${day}T10:00:00.000Z", receivedTimestamp: "", pending: 0, status: status),
   ];
 }
 
 void main() {
-  testWidgets("Zähler: nur fremde Nachrichten nach der Lesemarke, sofort im ersten Frame", (tester) async {
+  testWidgets("Zähler: nur fremde, ungelesene Nachrichten nach der Lesemarke, sofort im ersten Frame", (tester) async {
     SharedPreferences.setMockInitialValues({"read_1": "2026-12-02T10:00:00.000Z"});
     final prefs = await PreferencesService.create();
     await tester.pumpWidget(ProviderScope(
