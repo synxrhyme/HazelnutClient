@@ -259,6 +259,26 @@ class DatabaseService {
     await chatBatch.commit(noResult: true);
   }
 
+  /// Lokale Chats, die es auf dem Server nicht mehr gibt. createdTimestamp zählt mit, weil der Server
+  /// die chatId eines gelöschten Chats neu vergibt.
+  @visibleForTesting
+  static List<int> deletedChatIds(List<ChatModel> local, List<dynamic> serverChats) {
+    final known = {for (final c in serverChats) (c["chatId"], c["createdTimestamp"])};
+    return [for (final c in local) if (!known.contains((c.chatId, c.createdTimestamp))) c.chatId];
+  }
+
+  /// Entfernt auf dem Server gelöschte Chats samt Nachrichten und liefert ihre IDs.
+  Future<List<int>> removeDeletedChats(List<dynamic> serverChats) async {
+    final ids = deletedChatIds(await loadAllChats(), serverChats);
+    for (final id in ids) {
+      // Chat zuletzt: bricht es vorher ab, räumt der nächste Sync weiter auf
+      await messageDb.delete("messages", where: "chatId = ?", whereArgs: [id]);
+      await chatDb.delete("chat_users", where: "chatId = ?", whereArgs: [id]);
+      await chatDb.delete("chats", where: "chatId = ?", whereArgs: [id]);
+    }
+    return ids;
+  }
+
   Future<void> insertUserIntoDb(UserModel user) async {
     await userDb.insert('users', user.exportJson(), conflictAlgorithm: ConflictAlgorithm.replace);
   }

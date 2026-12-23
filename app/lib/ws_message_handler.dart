@@ -85,8 +85,21 @@ void onMessage(Map<String, dynamic> data) async {
     case "sync_messages_response": {
       if (data["statusCode"] != StatusCodes.SUCCESS) break;
 
-      // Mitglieder nachziehen, die beigetreten sind, während wir offline waren (nur ergänzen)
+      // Der Server schickt immer alle eigenen Chats → was fehlt, wurde gelöscht. Vor dem Einfügen, wegen neu vergebener chatIds.
       final List<dynamic> chats = (data["body"]?["chats"] as List<dynamic>?) ?? [];
+      if (data["body"]?["chats"] != null) {
+        final removed = await databaseService.removeDeletedChats(chats);
+        for (final id in removed) {
+          await dependencies.prefsService.setInt("chat_$id", 0);
+        }
+        if (removed.isNotEmpty) {
+          navigatorKey.currentState?.popUntil((route) => route.isFirst); // evtl. ist ein gelöschter Chat offen
+          await messageProvider.loadAll();
+          await chatProvider.loadChats();
+        }
+      }
+
+      // Mitglieder nachziehen, die beigetreten sind, während wir offline waren (nur ergänzen)
       final ownUserId = container.read(authServiceProvider).userId;
       final List<ChatModel> chatModels = [];
       final List<(int, UserModel)> members = [];
