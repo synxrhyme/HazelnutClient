@@ -20,6 +20,7 @@ class MessageProvider extends ChangeNotifier {
 
   final Map<int, List<MessageModel>> _messagesByChat = {};
   List<MessageModel> messagesForChat(int chatId) => _messagesByChat[chatId] ?? [];
+  Iterable<int> get chatIds => _messagesByChat.keys;
 
   // Verlauf-Paginierung: false, sobald der Server für den Chat hasMore=false meldet.
   // Unbekannt = true (eine Anfrage zu viel liefert nur eine leere Seite).

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:hazelnut_ui/components/notification_icon.dart';
+import 'package:hazelnut/main.dart';
+import 'package:hazelnut_logic/message_provider.dart';
 
 class MyAppLifecycleHandler extends StatefulWidget {
   final Widget child;
@@ -24,8 +25,8 @@ class _MyAppLifecycleHandlerState extends State<MyAppLifecycleHandler> with Widg
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Zählerstände aus dem Hintergrund-Isolate anzeigen
-    if (state == AppLifecycleState.resumed) rebuildNotificationNumberTrigger.value++;
+    // Nachrichten anzeigen, die der Hintergrund-Isolate aus Pushes gespeichert hat
+    if (state == AppLifecycleState.resumed) container.read(messageProviderProvider).loadAll();
   }
 
   @override

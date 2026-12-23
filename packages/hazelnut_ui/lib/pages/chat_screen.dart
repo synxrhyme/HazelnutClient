@@ -5,13 +5,11 @@ import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/chat_provider.dart';
 import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/message_provider.dart';
-import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
 import 'package:hazelnut_logic/util.dart';
 import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_ui/components/message_list.dart';
-import 'package:hazelnut_ui/components/notification_icon.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:hazelnut_ui/format.dart';
 import 'package:hazelnut_ui/theme.dart';
@@ -29,7 +27,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   final FocusNode _focusNode = FocusNode();
 
   late final SecureStorageService secureStorage;
-  late final PreferencesService preferencesService;
   late final DatabaseService databaseService;
   late final WebSocketService webSocketService;
   late final MessageProvider messageProvider;
@@ -40,7 +37,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     secureStorage = ref.watch(appDependenciesProvider).secureStorageService;
-    preferencesService = ref.watch(appDependenciesProvider).prefsService;
     databaseService = ref.watch(appDependenciesProvider).databaseService;
     webSocketService = ref.watch(appDependenciesProvider).webSocketService;
 
@@ -48,17 +44,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     chatProvider = ref.watch(chatProviderProvider);
 
     // Kein Neuladen nötig: jede Änderung an msg.db aktualisiert den MessageProvider
-    Future.microtask(() async {
-      _reportRead();
-      await preferencesService.setInt("chat_${widget.chatId}", 0);
-      rebuildNotificationNumberTrigger.value++;
-      await FlutterLocalNotificationsPlugin().cancel(widget.chatId);
-    });
+    Future.microtask(_reportRead);
   }
 
   // Absendern melden, dass die Nachrichten dieses Chats gelesen sind, aber nur, wenn man sie wirklich sieht
   Future<void> _reportRead() async {
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    FlutterLocalNotificationsPlugin().cancel(widget.chatId);
     final changed = await databaseService.markChatRead(widget.chatId, await secureStorage.getToken("userId"));
     if (changed > 0) messageProvider.loadChat(widget.chatId); // Badge
     await webSocketService.sendReadReceipts();

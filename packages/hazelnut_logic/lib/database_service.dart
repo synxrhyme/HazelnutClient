@@ -235,6 +235,21 @@ class DatabaseService {
     await messageDb.insert('messages', message.exportJson(), conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
+  /// Für den Hintergrund-Isolate: eigene Verbindung, denn eine geteilte würde er der laufenden App schließen.
+  /// Ohne vorhandene, verschlüsselte Datenbank passiert nichts; Anlegen und Umwandeln ist Sache der App.
+  static Future<void> insertFromBackground(MessageModel message, SecureStorageService secureStorage) async {
+    final key = await secureStorage.getToken("dbKey");
+    final file = File(join(await getDatabasesPath(), 'msg.db'));
+    if (key.isEmpty || !await file.exists() || await isPlaintext(file)) return;
+
+    final db = await openDatabase(file.path, password: key, singleInstance: false);
+    try {
+      await db.insert('messages', message.exportJson(), conflictAlgorithm: ConflictAlgorithm.ignore);
+    } finally {
+      await db.close();
+    }
+  }
+
   // Eine Transaktion statt einer je Nachricht: beim Sync um ein Vielfaches schneller
   Future<void> insertMessagesIntoDb(List<MessageModel> messages) async {
     final batch = messageDb.batch();

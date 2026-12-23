@@ -19,6 +19,10 @@ class _Storage implements SecureStorageService {
   @override
   Future<String> getToken(String key) async => values[key] ?? "";
   @override
+  Future<void> saveToken(String key, String token) async => values[key] = token;
+  @override
+  Future<void> deleteToken(String key) async => values.remove(key);
+  @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
@@ -86,6 +90,7 @@ void main() {
     expect(await auth.signUp(tester.element(find.byType(SizedBox)), "bob"), isTrue);
     expect(ws.sent.single["body"]["notifications"], isTrue);
     expect(ws.sent.single["body"]["fcmToken"], "google-token");
+    expect(base64Decode(ws.sent.single["body"]["pushKey"]), hasLength(32));
   });
 
   test("Altes Konto mit Nein: Kennung wird bei Google und auf dem Server gelöscht", () async {
@@ -97,9 +102,23 @@ void main() {
     expect(ws.sent.single, {"header": "set_push", "body": {"fcmToken": null}});
   });
 
-  test("Ja und Server kennt das Token: nichts zu senden", () async {
+  test("Ja, aber noch kein Schlüssel für Push-Inhalte: Schlüssel erzeugen und mit dem Token melden", () async {
     final auth = await service(notifications: true, setupComplete: true);
     storage.values["fcmToken"] = "google-token";
+    await auth.syncPush();
+    expect(ws.sent.single, {
+      "header": "set_push",
+      "body": {"fcmToken": "google-token", "pushKey": storage.values["pushKey"]},
+    });
+
+    // Unbestätigt: nächster Start meldet denselben Schlüssel erneut
+    await auth.syncPush();
+    expect(ws.sent.last, ws.sent.first);
+  });
+
+  test("Ja und Server kennt Token und Schlüssel: nichts zu senden", () async {
+    final auth = await service(notifications: true, setupComplete: true);
+    storage.values.addAll({"fcmToken": "google-token", "pushKey": "schluessel"});
     await auth.syncPush();
     expect(ws.sent, isEmpty);
   });

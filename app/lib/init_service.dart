@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -47,6 +46,7 @@ class InitService {
     ]);
 
     dependencies.webSocketBus.on('USER_SIGNED_OUT').listen((_) {
+      FlutterLocalNotificationsPlugin().cancelAll(); // sie zeigen Nachrichten des alten Kontos
       container.updateOverrides([
         appDependenciesProvider.overrideWithValue(dependencies),
         setupCompleteProvider.overrideWithValue(false),
@@ -143,43 +143,6 @@ class InitService {
   }
 }
 
-@pragma('vm:entry-point')
-Future<void> firebaseBackgroundMessageHandler(RemoteMessage message) async {
-  if (message.data["chatName"] == null || message.data["chatId"] == null) return;
-  debugPrint("handling background");
-
-  WidgetsFlutterBinding.ensureInitialized();
-  final prefsService = await PreferencesService.create();
-  final int chatId = int.parse(message.data["chatId"]);
-  
-  final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-  const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-  const initSettings = InitializationSettings(android: androidInit);
-  await flutterLocalNotificationsPlugin.initialize(initSettings);
-
-  await prefsService.reload();
-  final String key = "chat_$chatId";
-
-  // Läuft in eigener Isolate: der Haupt-Isolate liest den Wert beim Fortsetzen per reload() neu.
-  final int newCount = (await prefsService.getInt(key) ?? 0) + 1;
-  await prefsService.setInt(key, newCount);
-
-  await flutterLocalNotificationsPlugin.show(
-    chatId,
-    message.data["title"] ?? "Neue Nachricht",
-    "Du hast $newCount neue Nachricht${newCount > 1 ? "en" : ""} in ${message.data["chatName"]}",
-    NotificationDetails(
-      android: AndroidNotificationDetails(
-        'default_channel_id',
-        'Standard',
-        importance: Importance.high,
-        priority: Priority.high,
-        icon: '@drawable/notification_icon',
-      ),
-    ),
-  );
-}
-
 Future<void> initFirebase() async {
   try {
     await Firebase.initializeApp();
@@ -188,8 +151,7 @@ Future<void> initFirebase() async {
     return;
   }
 
-  // Vordergrund-Pushes: nur Zähler hochzählen, keine Notification (Hintergrund: firebaseBackgroundMessageHandler)
-  await ChatNotifications(container.read(appDependenciesProvider).prefsService).init();
+  await ChatNotifications(container.read(appDependenciesProvider), container.read(messageProviderProvider)).init();
 
   await container.read(authServiceProvider).syncPush();
 }

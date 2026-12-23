@@ -3,6 +3,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import 'package:flutter/services.dart';
 import "package:hazelnut/init_service.dart";
 import "package:hazelnut/life_cycle_handler.dart";
+import "package:hazelnut/local_notifications.dart";
 import "package:hazelnut/route_observer.dart";
 import "package:flutter/material.dart";
 import "package:firebase_messaging/firebase_messaging.dart";

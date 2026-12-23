@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:firebase_app_installations/firebase_app_installations.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -105,6 +106,7 @@ class AuthService {
         "username": safeUsername.toString(),
         "notifications": notifications,
         if (notifications) "fcmToken": fcmToken,
+        if (notifications) "pushKey": await _pushKey(),
       }
     };
 
@@ -138,12 +140,25 @@ class AuthService {
     final String fcmToken = active ? await _fetchPushToken() : "";
     if (active && fcmToken.isEmpty) return; // offline: nächster Start versucht es erneut
 
+    final String? pushKey = active ? await _pushKey() : null;
     // Gespeichert ist, was der Server zuletzt bestätigt hat
     if (fcmToken == await secureStorageService.getToken("fcmToken")) return;
     await webSocketService.sendMessage(jsonEncode({
       "header": "set_push",
-      "body": {"fcmToken": active ? fcmToken : null},
+      "body": {"fcmToken": active ? fcmToken : null, "pushKey": ?pushKey},
     }));
+  }
+
+  /// Schlüssel, mit dem der Server Push-Inhalte für dieses Gerät verschlüsselt.
+  Future<String> _pushKey() async {
+    final String saved = await secureStorageService.getToken("pushKey");
+    if (saved.isNotEmpty) return saved;
+
+    final random = Random.secure();
+    final String key = base64Encode(List.generate(32, (_) => random.nextInt(256)));
+    await secureStorageService.saveToken("pushKey", key);
+    await secureStorageService.deleteToken("fcmToken"); // Server kennt den Schlüssel noch nicht: neu melden
+    return key;
   }
 
   Future<String> _fetchPushToken() async {
@@ -200,6 +215,7 @@ class AuthService {
     secureStorageService.deleteToken("userId");
     secureStorageService.deleteToken("authToken");
     secureStorageService.deleteToken("fcmToken");
+    secureStorageService.deleteToken("pushKey");
     webSocketService.deviceKey.delete();
 
     await prefsService.setBool("setupComplete", false);

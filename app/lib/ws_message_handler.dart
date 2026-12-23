@@ -89,9 +89,6 @@ void onMessage(Map<String, dynamic> data) async {
       final List<dynamic> chats = (data["body"]?["chats"] as List<dynamic>?) ?? [];
       if (data["body"]?["chats"] != null) {
         final removed = await databaseService.removeDeletedChats(chats);
-        for (final id in removed) {
-          await dependencies.prefsService.setInt("chat_$id", 0);
-        }
         if (removed.isNotEmpty) {
           navigatorKey.currentState?.popUntil((route) => route.isFirst); // evtl. ist ein gelöschter Chat offen
           await messageProvider.loadAll();
@@ -355,7 +352,7 @@ void onMessage(Map<String, dynamic> data) async {
 
     case "set_push_response": {
       if (statusCode == StatusCodes.SUCCESS) {
-        await dependencies.secureStorageService.saveToken("fcmToken", data["body"]["fcmToken"] ?? "");
+        await dependencies.secureStorageService.saveToken("fcmToken", confirmedPushToken(data["body"]));
       }
       break;
     }
@@ -374,6 +371,9 @@ void onMessage(Map<String, dynamic> data) async {
     }
   }
 }
+
+/// Ein Token gilt erst mit gespeichertem Schlüssel als bestätigt, sonst meldet syncPush beides beim nächsten Start erneut.
+String confirmedPushToken(Map<String, dynamic> body) => body["pushKeySaved"] == true ? body["fcmToken"] ?? "" : "";
 
 /// Speichert Nachrichten vom Server gesammelt und liefert die IDs der gespeicherten.
 /// Duplikate (z. B. schon per broadcast_message erhalten) werden ignoriert.
@@ -420,7 +420,7 @@ void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies depen
     case StatusCodes.SUCCESS: {
       await secureStorage.saveToken("userId",       data["body"]["userId"].toString());
       await secureStorage.saveToken("username",     data["body"]["username"].toString());
-      await secureStorage.saveToken("fcmToken",     data["body"]["fcmToken"] ?? "");
+      await secureStorage.saveToken("fcmToken",     confirmedPushToken(data["body"]));
 
       await secureStorage.saveToken("authToken",    data["body"]["authToken"].toString());
 

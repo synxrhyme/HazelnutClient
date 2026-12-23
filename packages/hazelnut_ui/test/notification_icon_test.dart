@@ -48,17 +48,18 @@ void main() {
   testWidgets("Zähler: nur fremde, ungelesene Nachrichten nach der Lesemarke, sofort im ersten Frame", (tester) async {
     SharedPreferences.setMockInitialValues({"read_1": "2026-12-02T10:00:00.000Z"});
     final prefs = await PreferencesService.create();
+    final messages = _Messages();
     await tester.pumpWidget(ProviderScope(
       overrides: [
         appDependenciesProvider.overrideWithValue(_Deps(prefs)),
-        messageProviderProvider.overrideWith((ref) => _Messages()),
+        messageProviderProvider.overrideWith((ref) => messages),
       ],
       child: MaterialApp(theme: lightMode, home: const NotificationsReceivedIcon(chatId: 1)),
     ));
     expect(find.text("2"), findsOneWidget);
 
     await prefs.setString("read_1", "2026-12-06T10:00:00.000Z");
-    rebuildNotificationNumberTrigger.value++;
+    messages.notifyListeners();
     await tester.pump();
     expect(find.byType(Text), findsNothing);
   });
