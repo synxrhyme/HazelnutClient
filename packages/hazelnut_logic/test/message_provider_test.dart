@@ -12,6 +12,7 @@ class _Storage implements SecureStorageService {
 
 class _Db implements DatabaseService {
   int loads = 0;
+  final List<int?> messageLoads = [];
   bool fail = false;
   List<String> ids = ["a"];
 
@@ -23,7 +24,8 @@ class _Db implements DatabaseService {
   }
 
   @override
-  Future<List<MessageModel>> loadMessagesForChat(int chatId) async {
+  Future<List<MessageModel>> loadMessages({int? chatId}) async {
+    messageLoads.add(chatId);
     final snapshot = [...ids];
     await Future.delayed(const Duration(milliseconds: 5));
     return [
@@ -46,6 +48,21 @@ void main() {
     await Future.wait([for (var i = 0; i < 10; i++) provider.loadAll()]);
     expect(provider.messagesForChat(1).map((m) => m.messageId), ["a", "b"]);
     expect(db.loads, 2);
+  });
+
+  test("loadChatsOf: lädt nur den betroffenen Chat, bei unbekannter ID alles", () async {
+    final db = _Db();
+    final provider = MessageProvider(_Storage(), db, WebSocketBus());
+    await provider.loadAll();
+    db.messageLoads.clear();
+
+    db.ids = ["a", "b"];
+    await provider.loadChatsOf({"a"});
+    expect(db.messageLoads, [1]);
+    expect(provider.messagesForChat(1).map((m) => m.messageId), ["a", "b"]);
+
+    await provider.loadChatsOf({"a", "unbekannt"});
+    expect(db.messageLoads, [1, null]);
   });
 
   test("loadAll: lädt nach einem Fehler wieder", () async {

@@ -72,15 +72,34 @@ class MessageProvider extends ChangeNotifier {
       return;
     }
 
-    for (ChatModel chat in chats) {
-      final loaded = await databaseService.loadMessagesForChat(chat.chatId);
-      // DB liefert Einfügereihenfolge; nachgeladene ältere Seiten kämen sonst ans Ende.
-      // messageId ist UUIDv7 → String-Sortierung = zeitliche Reihenfolge.
-      loaded.sort((a, b) => a.messageId.compareTo(b.messageId));
-      _messagesByChat[chat.chatId] = loaded;
+    final messages = await databaseService.loadMessages();
+    _messagesByChat.clear();
+    for (final message in messages) {
+      (_messagesByChat[message.chatId] ??= []).add(message);
     }
 
     notifyListeners();
+  }
+
+  /// Lädt nur einen Chat neu, z. B. nach einer einzelnen neuen Nachricht.
+  Future<void> loadChat(int chatId) async {
+    _messagesByChat[chatId] = await databaseService.loadMessages(chatId: chatId);
+    notifyListeners();
+  }
+
+  /// Lädt nur die Chats neu, in denen diese Nachrichten liegen.
+  Future<void> loadChatsOf(Set<String> messageIds) async {
+    final chatIds = <int>{};
+    var found = 0;
+    for (final MapEntry(key: chatId, value: messages) in _messagesByChat.entries) {
+      final hits = messages.where((m) => messageIds.contains(m.messageId)).length;
+      if (hits > 0) chatIds.add(chatId);
+      found += hits;
+    }
+    if (found < messageIds.length) return loadAll(); // noch nicht im RAM
+    for (final chatId in chatIds) {
+      await loadChat(chatId);
+    }
   }
 
   @override

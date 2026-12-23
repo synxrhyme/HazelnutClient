@@ -26,6 +26,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 
 class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObserver {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
 
   late final SecureStorageService secureStorage;
   late final PreferencesService preferencesService;
@@ -46,8 +47,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     messageProvider = ref.watch(messageProviderProvider);
     chatProvider = ref.watch(chatProviderProvider);
 
+    // Kein Neuladen nötig: jede Änderung an msg.db aktualisiert den MessageProvider
     Future.microtask(() async {
-      await messageProvider.loadAll();
+      _reportRead();
       await _markRead();
       await preferencesService.setInt("chat_${widget.chatId}", 0);
       rebuildNotificationNumberTrigger.value++;
@@ -75,14 +77,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _controller.dispose();
+    _focusNode.dispose();
     _markRead(); // auch beim Verlassen: im offenen Chat angekommene Nachrichten gelten als gelesen
     super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    Future.microtask(() async => await messageProvider.loadAll());
   }
 
   void _sendMessage() async {
@@ -113,7 +111,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
     try {
       await databaseService.insertMessageIntoDb(MessageModel.fromJson(messageData));
-      messageProvider.loadAll();
+      messageProvider.loadChat(widget.chatId);
     }
 
     catch (error) {
@@ -129,7 +127,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
         messageData["messageId"] = newMessageId;
         await databaseService.insertMessageIntoDb(MessageModel.fromJson(messageData));
-        messageProvider.loadAll();
+        messageProvider.loadChat(widget.chatId);
       }
       
       else {
@@ -145,15 +143,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
     webSocketService.sendMessage(jsonEncode(message));
 
-    _controller.clear();
+    if (mounted) _controller.clear();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).extension<CustomColors>()!;
-    final FocusNode focusNode = FocusNode();
+    final users = databaseService.getUsersForChat(widget.chatId);
 
-    // Nach jedem Laden (Öffnen, neue Nachricht, Sync)
+    // Nach jedem Laden (neue Nachricht, Sync)
     ref.listen(messageProviderProvider, (_, _) => _reportRead());
 
     // watch statt initState-Referenz: loadChats() (z. B. chat_member_joined) baut neu, Drawer lädt Nutzer neu
@@ -192,7 +190,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                     style: TextStyle(color: theme.text, fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                   FutureBuilder(
-                    future: databaseService.getUsersForChat(widget.chatId),
+                    future: users,
                     builder: (context, snap) {
                       // chat_users enthält nur die anderen Mitglieder → +1 für einen selbst
                       final n = (snap.data?.length ?? 0) + 1;
@@ -234,7 +232,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                   Expanded(
                     child: TextField(
                       controller: _controller,
-                      focusNode: focusNode,
+                      focusNode: _focusNode,
                       minLines: 1,
                       maxLines: 5,
                       textCapitalization: TextCapitalization.sentences,
@@ -247,7 +245,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(23), borderSide: BorderSide(color: theme.neutral.shade300!)),
                         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(23), borderSide: BorderSide(color: theme.neutral.shade200!)),
                       ),
-                      onTapOutside: (event) => focusNode.unfocus(),
+                      onTapOutside: (event) => _focusNode.unfocus(),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -273,7 +271,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           top: true,
           bottom: true,
           child: FutureBuilder(
-            future: databaseService.getUsersForChat(widget.chatId),
+            future: users,
             builder: (context, asyncSnapshot) {
               return Column(
                 children: [

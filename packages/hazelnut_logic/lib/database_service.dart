@@ -234,6 +234,30 @@ class DatabaseService {
     await messageDb.insert('messages', message.exportJson(), conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
+  // Eine Transaktion statt einer je Nachricht: beim Sync um ein Vielfaches schneller
+  Future<void> insertMessagesIntoDb(List<MessageModel> messages) async {
+    final batch = messageDb.batch();
+    for (final message in messages) {
+      batch.insert('messages', message.exportJson(), conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  // Wie insertChatIntoDb/addUserToChat, aber gesammelt für den Sync nach dem Login
+  Future<void> insertChatsWithMembers(List<ChatModel> chats, List<(int, UserModel)> members) async {
+    final userBatch = userDb.batch();
+    final chatBatch = chatDb.batch();
+    for (final chat in chats) {
+      chatBatch.insert('chats', chat.exportJson(), conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    for (final (chatId, user) in members) {
+      userBatch.insert('users', user.exportJson(), conflictAlgorithm: ConflictAlgorithm.replace);
+      chatBatch.insert('chat_users', {'chatId': chatId, 'userId': user.userId}, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await userBatch.commit(noResult: true);
+    await chatBatch.commit(noResult: true);
+  }
+
   Future<void> insertUserIntoDb(UserModel user) async {
     await userDb.insert('users', user.exportJson(), conflictAlgorithm: ConflictAlgorithm.replace);
   }
@@ -254,19 +278,13 @@ class DatabaseService {
       whereArgs: [chatId],
     );
 
-    final List<UserModel> users = [];
-    for (final m in mappings) {
-      final List<Map<String, dynamic>> rows = await userDb.query(
-        'users',
-        where: 'userId = ?',
-        whereArgs: [m['userId']],
-        limit: 1,
-      );
-      if (rows.isNotEmpty) {
-        users.add(UserModel.fromJson(rows.first));
-      }
-    }
-    return users;
+    final rows = await userDb.query(
+      'users',
+      where: 'userId IN (${List.filled(mappings.length, '?').join(',')})',
+      whereArgs: [for (final m in mappings) m['userId']],
+      orderBy: 'userId',
+    );
+    return [for (final row in rows) UserModel.fromJson(row)];
   }
 
   Future<List<ChatModel>> loadAllChats() async {
@@ -276,11 +294,14 @@ class DatabaseService {
     });
   }
 
-  Future<List<MessageModel>> loadMessagesForChat(int chatId) async {
+  /// Nachrichten eines Chats, ohne [chatId] die aller Chats.
+  // messageId ist UUIDv7 → String-Sortierung = zeitliche Reihenfolge, auch für nachgeladene ältere Seiten
+  Future<List<MessageModel>> loadMessages({int? chatId}) async {
     final List<Map<String, dynamic>> mappedMessages = await messageDb.query(
       'messages',
-      where: 'chatId = ?',
-      whereArgs: [chatId],
+      where: chatId == null ? null : 'chatId = ?',
+      whereArgs: chatId == null ? null : [chatId],
+      orderBy: 'messageId',
     );
     return List<MessageModel>.generate(mappedMessages.length, (index) {
       return MessageModel.fromJson(mappedMessages[index]);
@@ -306,15 +327,6 @@ class DatabaseService {
   // Server hat die ID vergeben (MESSAGE_ID_TAKEN): lokale Nachricht umbenennen und als gesendet markieren
   Future<void> replaceMessageId(String oldId, String newId) async {
     await messageDb.update("messages", {"messageId": newId, "pending": 0}, where: "messageId = ?", whereArgs: [oldId]);
-  }
-
-  // Ungelesen = fremde Nachrichten nach dem letzten Öffnen des Chats (ISO-UTC-Strings sind lexikografisch sortierbar)
-  Future<int> countUnread(int chatId, String ownUserId, String readSince) async {
-    final rows = await messageDb.rawQuery(
-      "SELECT COUNT(*) AS c FROM messages WHERE chatId = ? AND senderId != ? AND sentTimestamp > ?",
-      [chatId, ownUserId, readSince],
-    );
-    return (rows.first["c"] as int?) ?? 0;
   }
 
   Future<List<MessageModel>?> getPendingMessages() async {

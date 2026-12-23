@@ -88,18 +88,23 @@ void onMessage(Map<String, dynamic> data) async {
       // Mitglieder nachziehen, die beigetreten sind, während wir offline waren (nur ergänzen)
       final List<dynamic> chats = (data["body"]?["chats"] as List<dynamic>?) ?? [];
       final ownUserId = container.read(authServiceProvider).userId;
+      final List<ChatModel> chatModels = [];
+      final List<(int, UserModel)> members = [];
       for (final dynamic chat in chats) {
         final int chatId = chat["chatId"];
         // Chats, die lokal fehlen (selbst erstellt, Neuinstallation), anlegen
         if (chat["chatName"] != null) {
-          await databaseService.insertChatIntoDb(ChatModel.fromJson(Map<String, dynamic>.from(chat as Map)));
+          chatModels.add(ChatModel.fromJson(Map<String, dynamic>.from(chat as Map)));
         }
         for (final dynamic rawUser in (chat["users"] as List<dynamic>? ?? [])) {
           final UserModel user = UserModel.fromJson(Map<String, dynamic>.from(rawUser as Map));
-          if (user.userId != ownUserId) await databaseService.addUserToChat(chatId, user);
+          if (user.userId != ownUserId) members.add((chatId, user));
         }
       }
-      if (chats.isNotEmpty) chatProvider.loadChats();
+      if (chats.isNotEmpty) {
+        await databaseService.insertChatsWithMembers(chatModels, members);
+        chatProvider.loadChats();
+      }
 
       final List<dynamic> receipts = (data["body"]?["receipts"] as List<dynamic>?) ?? [];
       if (receipts.isNotEmpty) {
@@ -111,23 +116,7 @@ void onMessage(Map<String, dynamic> data) async {
       final List<dynamic> messages = (data["body"]?["messages"] as List<dynamic>?) ?? [];
       if (messages.isEmpty) break;
 
-      final List<String> receivedIds = [];
-
-      for (final dynamic raw in messages) {
-        final Map<String, dynamic> json = Map<String, dynamic>.from(raw as Map);
-        json.remove("receivers");
-        json.remove("_id");
-        json["pending"] = 0;
-
-        try {
-          final MessageModel message = MessageModel.fromJson(json);
-          // Duplikate (z. B. schon per broadcast_message erhalten) werden ignoriert
-          await databaseService.insertMessageIntoDb(message);
-          receivedIds.add(message.messageId);
-        } catch (e) {
-          debugPrint("[Sync] Nachricht konnte nicht gespeichert werden: $e");
-        }
-      }
+      final List<String> receivedIds = await storeMessages(databaseService, messages);
 
       messageProvider.loadAll();
       chatProvider.loadChats();
@@ -244,17 +233,9 @@ void onMessage(Map<String, dynamic> data) async {
           final List<dynamic> history = (data["body"]["messages"] as List<dynamic>?) ?? [];
           // Vor dem Speichern, sonst zeigt ein gleichzeitiges Neuladen kurz ein Badge
           await markHistoryRead(dependencies.prefsService, chatModel.chatId, history);
-          for (final dynamic raw in history) {
-            final Map<String, dynamic> json = Map<String, dynamic>.from(raw as Map);
-            json["pending"] = 0;
-            try {
-              await databaseService.insertMessageIntoDb(MessageModel.fromJson(json));
-            } catch (e) {
-              debugPrint("[Join] Nachricht konnte nicht gespeichert werden: $e");
-            }
-          }
           if (history.isNotEmpty) {
-            messageProvider.loadAll();
+            await storeMessages(databaseService, history);
+            messageProvider.loadChat(chatModel.chatId);
             chatProvider.loadChats();
           }
 
@@ -279,9 +260,13 @@ void onMessage(Map<String, dynamic> data) async {
     case "message_response": {
       switch (data["statusCode"]) {
         // DB-Status hat WebSocketService schon aktualisiert
-        case StatusCodes.SUCCESS:
+        case StatusCodes.SUCCESS: {
+          messageProvider.loadChatsOf({data["body"]["messageId"]});
+          break;
+        }
+
         case StatusCodes.MESSAGE_ID_TAKEN: {
-          messageProvider.loadAll();
+          messageProvider.loadChatsOf({data["body"]["oldMessageId"]}); // im RAM steht noch die alte ID
           break;
         }
       }
@@ -295,8 +280,9 @@ void onMessage(Map<String, dynamic> data) async {
 
     // Neuer Haken-Stand eigener Nachrichten. body: { receipts[] { messageId, status }, receiversList }
     case "message_receipts": {
-      await databaseService.applyReceipts(data["body"]["receipts"] as List<dynamic>);
-      messageProvider.loadAll();
+      final receipts = data["body"]["receipts"] as List<dynamic>;
+      await databaseService.applyReceipts(receipts);
+      messageProvider.loadChatsOf({for (final r in receipts) r["messageId"] as String});
       break;
     }
 
@@ -316,7 +302,7 @@ void onMessage(Map<String, dynamic> data) async {
 
       final MessageModel message = MessageModel.fromJson(data["body"]);
       await databaseService.insertMessageIntoDb(message);
-      messageProvider.loadAll();
+      messageProvider.loadChat(message.chatId);
       
       final Map<String, dynamic> replyPayload = {
         "header": "received_message",
@@ -338,17 +324,10 @@ void onMessage(Map<String, dynamic> data) async {
       }
 
       messageProvider.setHistoryHasMore(chatId, data["body"]["hasMore"] == true);
-      await markHistoryRead(dependencies.prefsService, chatId, data["body"]["messages"] as List<dynamic>? ?? []);
-      for (final dynamic raw in (data["body"]["messages"] as List<dynamic>? ?? [])) {
-        final Map<String, dynamic> json = Map<String, dynamic>.from(raw as Map);
-        json["pending"] = 0;
-        try {
-          await databaseService.insertMessageIntoDb(MessageModel.fromJson(json));
-        } catch (e) {
-          debugPrint("[History] Nachricht konnte nicht gespeichert werden: $e");
-        }
-      }
-      messageProvider.loadAll();
+      final List<dynamic> history = data["body"]["messages"] as List<dynamic>? ?? [];
+      await markHistoryRead(dependencies.prefsService, chatId, history);
+      await storeMessages(databaseService, history);
+      messageProvider.loadChat(chatId);
       break;
     }
 
@@ -376,8 +355,29 @@ void onMessage(Map<String, dynamic> data) async {
   }
 }
 
+/// Speichert Nachrichten vom Server gesammelt und liefert die IDs der gespeicherten.
+/// Duplikate (z. B. schon per broadcast_message erhalten) werden ignoriert.
+Future<List<String>> storeMessages(DatabaseService databaseService, List<dynamic> rawMessages) async {
+  final List<MessageModel> messages = [];
+  for (final dynamic raw in rawMessages) {
+    try {
+      messages.add(MessageModel.fromJson({...raw as Map<String, dynamic>, "pending": 0}));
+    } catch (e) {
+      debugPrint("Nachricht vom Server ist ungültig: $e");
+    }
+  }
+
+  try {
+    await databaseService.insertMessagesIntoDb(messages);
+  } catch (e) {
+    debugPrint("Nachrichten konnten nicht gespeichert werden: $e");
+    return []; // nichts quittieren, der Server liefert sie beim nächsten Sync erneut
+  }
+  return [for (final message in messages) message.messageId];
+}
+
 /// Verlauf aus join_response/fetch_history gilt als gelesen: Lesemarke `read_<chatId>` (Basis von
-/// countUnread) auf den neuesten Zeitstempel der Seite anheben, nie senken. Live/Sync-Nachrichten
+/// des Ungelesen-Zählers) auf den neuesten Zeitstempel der Seite anheben, nie senken. Live/Sync-Nachrichten
 /// danach sind neuer und zählen weiter als ungelesen.
 Future<void> markHistoryRead(PreferencesService prefs, int chatId, List<dynamic> messages) async {
   String newest = "";
