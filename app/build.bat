@@ -14,4 +14,5 @@ flutter build apk ^
   --split-per-abi ^
   --obfuscate ^
   --split-debug-info=./debug_info ^
-  --dart-define-from-file=prod.config.json
+  --dart-define-from-file=prod.config.json ^
+  %*
