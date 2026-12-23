@@ -134,12 +134,9 @@ class AuthService {
       return;
     }
 
-    // Nur Konten von vor dem Geräteschlüssel haben noch ein Refresh-Token; damit hinterlegt der Server den Schlüssel
-    final String refreshToken = await secureStorageService.getToken("refreshToken");
-
     webSocketService.sendRaw(jsonEncode({
       "header": "refresh_request",
-      "body": { "userId": userId, if (refreshToken.isNotEmpty) "token": refreshToken },
+      "body": { "userId": userId },
     }));
   }
 
@@ -151,7 +148,6 @@ class AuthService {
     secureStorageService.deleteToken("username");
     secureStorageService.deleteToken("userId");
     secureStorageService.deleteToken("authToken");
-    secureStorageService.deleteToken("refreshToken");
     webSocketService.deviceKey.delete();
 
     await prefsService.setBool("setupComplete", false);

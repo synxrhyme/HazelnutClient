@@ -365,7 +365,6 @@ class WebSocketService {
 
         if (statusCode == StatusCodes.SUCCESS) {
           await secureStorage.saveToken("authToken", data["body"]["authToken"]);
-          await secureStorage.deleteToken("refreshToken"); // der Server kennt jetzt den Geräteschlüssel
           webSocketBus.emit("AUTHENTICATE", {});
         }
 
