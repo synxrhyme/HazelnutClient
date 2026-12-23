@@ -403,7 +403,6 @@ void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies depen
       await secureStorage.saveToken("fcmToken",     data["body"]["fcmToken"].toString());
 
       await secureStorage.saveToken("authToken",    data["body"]["authToken"].toString());
-      await secureStorage.saveToken("refreshToken", data["body"]["refreshToken"].toString());
 
       await prefs.setBool("setupComplete", true);
       webSocketService.close(false);

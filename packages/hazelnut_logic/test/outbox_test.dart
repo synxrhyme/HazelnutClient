@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hazelnut_logic/crypto_service.dart';
 import 'package:hazelnut_logic/database_service.dart';
+import 'package:hazelnut_logic/device_key_service.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
 import 'package:hazelnut_logic/websocket_bus.dart';
@@ -56,6 +57,14 @@ class _Prefs implements PreferencesService {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+class _DeviceKey implements DeviceKeyService {
+  @override
+  Future<Map<String, String>> proof(Uint8List sessionKey, String userId) async =>
+      {"deviceKey": "K", "deviceSignature": "${base64Encode(sessionKey)}|$userId"};
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 /// Kein echter Schlüsselaustausch: fester Session-Key, der Server antwortet sofort.
 class _Handshake implements WebSocketHandshake {
   late Function(String) _send;
@@ -76,10 +85,12 @@ class _Server {
   late HttpServer http;
   final List<String> received = [];
   final List<List<dynamic>> reads = [];
+  Map<String, dynamic>? refresh;
   int logins = 0;
   int open = 0;
   int maxUnanswered = 0;
   bool answer = true;
+  bool replay = false; // jeden Frame doppelt schicken
 
   Future<void> start() async {
     http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -91,6 +102,7 @@ class _Server {
       Future<void> reply(Map<String, dynamic> m) async {
         final enc = await _crypto.encryptAES(_key, jsonEncode(m));
         if (!closed) ws.add(jsonEncode(enc));
+        if (!closed && replay) ws.add(jsonEncode(enc));
       }
 
       ws.listen((raw) async {
@@ -103,6 +115,7 @@ class _Server {
           logins++;
           return reply({"header": "auth_response", "statusCode": 0});
         }
+        if (msg["header"] == "refresh_request") refresh = msg["body"];
         if (msg["header"] == "read_message") reads.add(msg["body"]["messageIds"]);
         if (msg["header"] != "new_message") return;
         if (msg["body"]["text"] == "gift") {
@@ -144,7 +157,7 @@ void main() {
     final bus = WebSocketBus();
     service = WebSocketService(
       webSocketBus: bus, secureStorage: _Storage(), preferences: _Prefs(),
-      databaseService: db, handshake: _Handshake(), cryptoService: _crypto,
+      databaseService: db, handshake: _Handshake(), cryptoService: _crypto, deviceKey: _DeviceKey(),
     );
     bus.on("AUTHENTICATE").listen((_) => service.sendRaw(jsonEncode({"header": "auth", "body": {}})));
     service.setUrl("ws://127.0.0.1:${server.http.port}");
@@ -215,6 +228,27 @@ void main() {
     await _until(() => db.pending.isEmpty, seconds: 10);
     expect(server.received, ["a", "a"]);
     expect(server.open, 1);
+  });
+
+  test("erneut eingespielte Frames werden verworfen", () async {
+    server.replay = true;
+    final headers = <String>[];
+    service.onMessage = (data) => headers.add(data["header"]);
+    db.add("a");
+    db.add("b");
+    await service.connect();
+    await _until(() => db.pending.isEmpty, seconds: 5);
+    await Future.delayed(const Duration(milliseconds: 200));
+    expect(server.logins, 1);
+    expect(headers, ["message_response", "message_response"]);
+  });
+
+  test("refresh_request trägt die Unterschrift des Geräteschlüssels für diese Verbindung", () async {
+    await service.connect();
+    await _until(() => service.isAuthReady);
+    await service.sendRaw(jsonEncode({"header": "refresh_request", "body": {"userId": "u1"}}));
+    await _until(() => server.refresh != null, seconds: 5);
+    expect(server.refresh, {"userId": "u1", "deviceKey": "K", "deviceSignature": "${base64Encode(_key)}|u1"});
   });
 
   test("Lesebestätigungen: offline nichts senden, danach in Paketen unter dem Frame-Limit", () async {

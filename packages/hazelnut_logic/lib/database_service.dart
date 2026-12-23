@@ -75,7 +75,7 @@ class DatabaseService {
     // Das Konto bleibt, wenn nur der Datenbankschlüssel betroffen war.
     bool loginReadable;
     try {
-      loginReadable = (await secureStorage.getToken("refreshToken")).isNotEmpty;
+      loginReadable = (await secureStorage.getToken("authToken")).isNotEmpty;
     } on PlatformException {
       loginReadable = false;
     }

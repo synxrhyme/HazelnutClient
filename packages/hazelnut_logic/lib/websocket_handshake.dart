@@ -9,6 +9,10 @@ import 'package:mlkem_native/mlkem768.dart';
 /// (gilt auch für `flutter run`). Compile-time-Konstante, kein Asset in der APK.
 const String _appId = String.fromEnvironment('ID');
 
+/// Fester Ed25519-Schlüssel des Servers (öffentlicher Teil zu ED25519_PRIVATE_KEY in dessen .env).
+/// Wechselt er, kann sich keine ältere App-Version mehr verbinden.
+const String serverPublicKey = 'gV9PjwV99tu8iXqnYXp1S3HQugGRZONgG3ZKAWFGOwQ=';
+
 class WebSocketHandshake {
   final CryptoService cryptoService;
   late Function(String) _sendMessage;
@@ -83,14 +87,13 @@ class WebSocketHandshake {
     }
 
     final ciphertext = base64Decode(data["body"]["ciphertext"].toString());
-    final authPublicKey = base64Decode(data["body"]["ed25519PublicKey"].toString());
     final signature = base64Decode(data["body"]["ed25519Signature"].toString());
     final timestamp = int.parse(data["body"]["timestamp"].toString());
 
     final isVerified = await cryptoService.verifyServerSignature(
       ciphertext,
       signature,
-      authPublicKey,
+      base64Decode(serverPublicKey), // nie den mitgeschickten Schlüssel: den kann jeder austauschen
       timestamp,
     );
 

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:hazelnut_logic/crypto_service.dart';
 import 'package:hazelnut_logic/database_service.dart';
+import 'package:hazelnut_logic/device_key_service.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
 import 'package:hazelnut_logic/websocket_bus.dart';
@@ -18,6 +19,7 @@ class WebSocketService {
   final DatabaseService databaseService;
   final WebSocketHandshake handshake;
   final CryptoService cryptoService;
+  final DeviceKeyService deviceKey;
 
   WebSocketService({
     required this.webSocketBus,
@@ -26,9 +28,13 @@ class WebSocketService {
     required this.databaseService,
     required this.handshake,
     required this.cryptoService,
+    required this.deviceKey,
   });
 
   void Function(Map<String, dynamic>)? onMessage;
+
+  // IVs der laufenden Verbindung: ein bekannter IV ist ein erneut eingespieltes Paket
+  final Set<String> _seenIvs = {};
 
   WebSocket? _socket;
   String? _url;
@@ -89,6 +95,13 @@ class WebSocketService {
     final socket = _socket;
     final key = handshake.getSessionKey();
     if (socket == null || !_connected || key == null) return true;
+
+    // Erst hier unterschreiben: die Unterschrift gilt nur für den Session-Key dieser Verbindung
+    final msg = jsonDecode(raw) as Map<String, dynamic>;
+    if (msg["header"] == "auth_request" || msg["header"] == "refresh_request") {
+      (msg["body"] as Map<String, dynamic>).addAll(await deviceKey.proof(key, msg["body"]["userId"] ?? ""));
+      raw = jsonEncode(msg);
+    }
 
     final frame = jsonEncode(await cryptoService.encryptAES(key, raw));
     if (frame.length > maxFrameBytes) {
@@ -223,6 +236,7 @@ class WebSocketService {
     try {
       final socket = await WebSocket.connect(_url!).timeout(const Duration(seconds: 9));
       _socket     = socket;
+      _seenIvs.clear();
       _connected  = true;
       _connecting = false;
       _forceClosed = false;
@@ -271,6 +285,10 @@ class WebSocketService {
         if (key == null) return;
 
         final decrypted = await cryptoService.decryptAES(key, rawData);
+        if (!_seenIvs.add(base64Encode(base64Decode(rawData["iv"])))) {
+          debugPrint("[WebSocket] Wiederholtes Paket verworfen");
+          return;
+        }
         await _handleDecrypted(jsonDecode(decrypted));
       }
     } catch (e) {
@@ -347,6 +365,7 @@ class WebSocketService {
 
         if (statusCode == StatusCodes.SUCCESS) {
           await secureStorage.saveToken("authToken", data["body"]["authToken"]);
+          await secureStorage.deleteToken("refreshToken"); // der Server kennt jetzt den Geräteschlüssel
           webSocketBus.emit("AUTHENTICATE", {});
         }
 
@@ -356,6 +375,10 @@ class WebSocketService {
 
         else {
           debugPrint("[WebSocket] Refresh fehlgeschlagen: $statusCode");
+          webSocketBus.emit("SHOW_SNACKBAR", {
+            "severity": "error",
+            "title": "Anmeldung abgelehnt: Dieses Gerät passt nicht zum Konto",
+          });
         }
 
         break;

@@ -123,21 +123,23 @@ class AuthService {
     _authenticated = false;
 
     final String userId       = await secureStorageService.getToken("userId");
-    final String refreshToken = await secureStorageService.getToken("refreshToken");
 
-    if (refreshToken.isEmpty) {
+    if (userId.isEmpty) {
       webSocketBus.emit("SHOW_SNACKBAR", {
         "severity": "error",
-        "title": "Refresh-Token nicht gefunden",
+        "title": "Konto auf diesem Gerät nicht gefunden",
       });
 
       signOut();
       return;
     }
 
+    // Nur Konten von vor dem Geräteschlüssel haben noch ein Refresh-Token; damit hinterlegt der Server den Schlüssel
+    final String refreshToken = await secureStorageService.getToken("refreshToken");
+
     webSocketService.sendRaw(jsonEncode({
       "header": "refresh_request",
-      "body": { "userId": userId, "token": refreshToken },
+      "body": { "userId": userId, if (refreshToken.isNotEmpty) "token": refreshToken },
     }));
   }
 
@@ -150,6 +152,7 @@ class AuthService {
     secureStorageService.deleteToken("userId");
     secureStorageService.deleteToken("authToken");
     secureStorageService.deleteToken("refreshToken");
+    webSocketService.deviceKey.delete();
 
     await prefsService.setBool("setupComplete", false);
 

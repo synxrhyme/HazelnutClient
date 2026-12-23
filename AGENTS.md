@@ -142,4 +142,5 @@ Abhängigkeitsrichtung: `app` → `hazelnut_ui` → `hazelnut_logic` → `hazeln
   `newMessageId`; das Client-Handling ist auskommentiert.
 - `sync_messages` wird vom Client nirgends gesendet; `sync_messages_response` ist
   ein leerer Case.
-- Auth-Token läuft nach 30 min ab; der Client erneuert über `refresh_request`.
+- Auth-Token läuft nach 30 min ab; der Client erneuert über `refresh_request`,
+  unterschrieben mit dem Geräteschlüssel im Android-Keystore (`device_key_service.dart`).

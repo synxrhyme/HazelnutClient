@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hazelnut_logic/database_service.dart';
+import 'package:hazelnut_logic/device_key_service.dart';
 import 'package:hazelnut_logic/loading_provider.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
@@ -27,6 +28,7 @@ Future<AppDependencies> createDependencies(GlobalKey<NavigatorState> navigatorKe
     databaseService: databaseService,
     handshake: handshake,
     cryptoService: cryptoService,
+    deviceKey: DeviceKeyService(),
   );
 
   return AppDependencies(
