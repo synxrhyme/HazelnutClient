@@ -86,6 +86,7 @@ class _Server {
   final List<String> received = [];
   final List<List<dynamic>> reads = [];
   Map<String, dynamic>? refresh;
+  final List<String> chats = [];
   int logins = 0;
   int open = 0;
   int maxUnanswered = 0;
@@ -116,6 +117,7 @@ class _Server {
           return reply({"header": "auth_response", "statusCode": 0});
         }
         if (msg["header"] == "refresh_request") refresh = msg["body"];
+        if (msg["header"] == "create_chat") chats.add(msg["body"]["chatName"]); // bleibt unbeantwortet
         if (msg["header"] == "read_message") reads.add(msg["body"]["messageIds"]);
         if (msg["header"] != "new_message") return;
         if (msg["body"]["text"] == "gift") {
@@ -249,6 +251,29 @@ void main() {
     await service.sendRaw(jsonEncode({"header": "refresh_request", "body": {"userId": "u1"}}));
     await _until(() => server.refresh != null, seconds: 5);
     expect(server.refresh, {"userId": "u1", "deviceKey": "K", "deviceSignature": "${base64Encode(_key)}|u1"});
+  });
+
+  String createChat(String name) => jsonEncode({"header": "create_chat", "body": {"chatName": name}});
+
+  test("aufgegebene Chat-Erstellung geht nach dem Verbinden nicht doch noch raus", () async {
+    await service.sendMessage(createChat("alt"));
+    service.abandonRequest();
+    await service.sendMessage(createChat("neu"));
+    await service.connect();
+    await _until(() => server.chats.isNotEmpty, seconds: 5);
+    expect(server.chats, ["neu"]);
+  });
+
+  test("unbeantwortete Anfrage: neue Verbindung statt der alten", () async {
+    await service.connect();
+    await _until(() => service.isAuthReady);
+    await service.sendMessage(createChat("a"));
+    await _until(() => server.chats.isNotEmpty, seconds: 5);
+    service.abandonRequest();
+    expect(service.isAuthReady, isFalse);
+    await _until(() => service.isAuthReady, seconds: 10);
+    expect(server.logins, 2);
+    expect(server.chats, ["a"]);
   });
 
   test("Lesebestätigungen: offline nichts senden, danach in Paketen unter dem Frame-Limit", () async {

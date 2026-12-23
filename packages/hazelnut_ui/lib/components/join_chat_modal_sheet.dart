@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/chat_provider.dart';
+import 'package:hazelnut_logic/loading_provider.dart';
 import 'package:hazelnut_shared/navigation.dart';
 import 'package:hazelnut_ui/snackbar_utils.dart';
 import 'package:hazelnut_ui/theme.dart';
@@ -187,6 +188,7 @@ class _JoinChatModalState extends ConsumerState<JoinChatModal> {
       };
 
       if (!context.mounted) return;
+      ref.read(loadingServiceProvider).show();
       await ref.read(appDependenciesProvider).webSocketService.sendMessage(jsonEncode(request).toString());
   }
 }

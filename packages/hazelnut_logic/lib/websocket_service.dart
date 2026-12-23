@@ -159,6 +159,21 @@ class WebSocketService {
     }
   }
 
+  static const _loaderHeaders = {"create_chat", "join_chat", "delete_account", "auth_request"};
+
+  /// Aktion mit Loader blieb unbeantwortet: nicht später doch noch senden und neu verbinden,
+  /// denn nach einem Netzwechsel ist der alte Socket oft tot (der Ping merkt das erst nach > 30 s).
+  void abandonRequest() {
+    bool isLoaderAction(String raw) => _loaderHeaders.contains(jsonDecode(raw)["header"]);
+    _authQueue.removeWhere(isLoaderAction);
+    _rawQueue.removeWhere(isLoaderAction);
+
+    final socket = _socket;
+    if (socket == null || !_transportReady) return; // Verbindungsaufbau läuft noch
+    socket.close();
+    _onDisconnected(socket);
+  }
+
   // ── Queue-Flush ───────────────────────────────────────────────────────────
   Future<void> _flushQueues() async {
     // Liegengebliebene Logins/Refreshes sind nach dem Login überholt; der Server
