@@ -1,7 +1,7 @@
-import "package:firebase_messaging/firebase_messaging.dart";
 import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:hazelnut_logic/app_dependencies.dart";
+import "package:hazelnut_logic/auth_service.dart";
 import "package:hazelnut_ui/theme.dart";
 
 class SetupPage1 extends ConsumerStatefulWidget {
@@ -32,22 +32,10 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
     super.dispose();
   }
 
-  Future<void> _onYes() async {
-    final FirebaseMessaging messaging = FirebaseMessaging.instance;
-    await messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-
-    setState(() => active = true);
-    ref.read(appDependenciesProvider).prefsService.setBool("notifications", active);
-    widget.callback(true);
-  }
-
-  void _onNo() {
-    setState(() => active = false);
-    ref.read(appDependenciesProvider).prefsService.setBool("notifications", active);
+  Future<void> _choose(bool wanted) async {
+    final bool result = await ref.read(authServiceProvider).setNotifications(wanted);
+    if (!mounted) return;
+    setState(() => active = result);
     widget.callback(true);
   }
 
@@ -72,7 +60,7 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
             ),
             SizedBox(height: 10),
             Text(
-              "Hazelnut informiert dich über neue Nachrichten, auch wenn die App geschlossen ist.",
+              "Hazelnut informiert dich über neue Nachrichten, auch wenn die App geschlossen ist. Dafür erhält Google eine Kennung deines Geräts. Du kannst das in den Einstellungen jederzeit ändern.",
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: theme.text!.withAlpha(150),
@@ -85,7 +73,7 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 ElevatedButton(
-                  onPressed: _onYes,
+                  onPressed: () => _choose(true),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: active == true
                         ? theme.accent.shade500
@@ -97,7 +85,7 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
                   child: Text("Ja"),
                 ),
                 ElevatedButton(
-                  onPressed: _onNo,
+                  onPressed: () => _choose(false),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: active == false
                         ? theme.accent.shade500

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_app_installations/firebase_app_installations.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,7 +69,7 @@ class AuthService {
   bool _authenticated = false;
   set authenticated(bool value) => _authenticated = value;
 
-  /// false = kein FCM-Token, nichts gesendet (Server leitet die userId aus dem Token ab).
+  /// false = Push gewünscht, aber kein FCM-Token bekommen; nichts gesendet.
   Future<bool> signUp(BuildContext context, String username) async {
     return _sendRegistration(context, username);
   }
@@ -92,15 +93,9 @@ class AuthService {
   }
 
   Future<bool> _sendRegistration(BuildContext context, String username) async {
-    String fcmToken = await secureStorageService.getToken("fcmToken");
-    if (fcmToken.isEmpty) {
-      // initFirebase hat beim Start evtl. keins bekommen (offline, GMS-Checkin) → einmal nachholen
-      try {
-        fcmToken = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 5)) ?? "";
-      } catch (_) {}
-      if (fcmToken.isEmpty) return false;
-      await secureStorageService.saveToken("fcmToken", fcmToken);
-    }
+    final bool notifications = await prefsService.getBool("notifications") ?? false;
+    final String fcmToken = notifications ? await _fetchPushToken() : "";
+    if (notifications && fcmToken.isEmpty) return false;
     final safeUsername = sanitizeRawInput(username, maxLength: 30);
 
     Map<String, dynamic> request = {
@@ -108,12 +103,68 @@ class AuthService {
       "body": {
         "type": "signup",
         "username": safeUsername.toString(),
-        "fcmToken": fcmToken.toString(),
+        "notifications": notifications,
+        if (notifications) "fcmToken": fcmToken,
       }
     };
 
     webSocketService.sendRaw(jsonEncode(request));
     return true;
+  }
+
+  /// Speichert die Wahl zu Benachrichtigungen. Rückgabe: ob sie jetzt an sind (Android kann sie verweigern).
+  Future<bool> setNotifications(bool wanted) async {
+    final bool active = wanted &&
+        (await FirebaseMessaging.instance.requestPermission()).authorizationStatus == AuthorizationStatus.authorized;
+    await prefsService.setBool("notifications", active);
+    unawaited(syncPush());
+    return active;
+  }
+
+  Future<void> _pushSync = Future.value();
+
+  /// Gleicht Google-Kennung und Server mit der Wahl ab. Nacheinander, damit die letzte Wahl gewinnt.
+  Future<void> syncPush() => _pushSync = _pushSync
+      .then((_) => _syncPush())
+      .catchError((e) => debugPrint("[Push] Abgleich fehlgeschlagen: $e"));
+
+  Future<void> _syncPush() async {
+    final bool active = await prefsService.getBool("notifications") ?? false;
+    final bool setupComplete = await prefsService.getBool("setupComplete") ?? false;
+
+    if (!active) await _deletePushIds();
+    if (!setupComplete) return; // die Kennung holt erst die Registrierung
+
+    final String fcmToken = active ? await _fetchPushToken() : "";
+    if (active && fcmToken.isEmpty) return; // offline: nächster Start versucht es erneut
+
+    // Gespeichert ist, was der Server zuletzt bestätigt hat
+    if (fcmToken == await secureStorageService.getToken("fcmToken")) return;
+    await webSocketService.sendMessage(jsonEncode({
+      "header": "set_push",
+      "body": {"fcmToken": active ? fcmToken : null},
+    }));
+  }
+
+  Future<String> _fetchPushToken() async {
+    try {
+      final messaging = FirebaseMessaging.instance;
+      final String token = await messaging.getToken().timeout(const Duration(seconds: 5)) ?? "";
+      unawaited(messaging.subscribeToTopic("HazelnutMessenger").catchError((_) {}));
+      return token;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  // Ohne vorhandene Kennung fragt das bei Google nichts an. Offline holt es der nächste Start nach.
+  Future<void> _deletePushIds() async {
+    try {
+      await FirebaseMessaging.instance.deleteToken().timeout(const Duration(seconds: 5));
+      await FirebaseInstallations.instance.delete().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint("[Push] Kennung nicht gelöscht: $e");
+    }
   }
 
   Future<void> _refreshAndRetry(Map<String, dynamic>? action) async {    
@@ -148,9 +199,11 @@ class AuthService {
     secureStorageService.deleteToken("username");
     secureStorageService.deleteToken("userId");
     secureStorageService.deleteToken("authToken");
+    secureStorageService.deleteToken("fcmToken");
     webSocketService.deviceKey.delete();
 
     await prefsService.setBool("setupComplete", false);
+    unawaited(setNotifications(false)); // die Einwilligung galt für dieses Konto
 
     databaseService.clearAll();
     webSocketService.close(false);

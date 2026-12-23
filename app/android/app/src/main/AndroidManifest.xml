@@ -65,6 +65,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Ohne Einwilligung keine Google-Kennung: das Token holt erst AuthService -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false"/>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_stat_notify"/>

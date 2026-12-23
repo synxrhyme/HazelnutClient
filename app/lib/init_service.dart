@@ -70,7 +70,7 @@ class InitService {
     initWebSocketBusListeners(dependencies);
 
     // Netzwerk ohne await: offline oder bei schlechtem Netz hängt der Start sonst in den Timeouts
-    unawaited(initFirebase(dependencies.secureStorageService));
+    unawaited(initFirebase());
     unawaited(initFullServices());
 
     SystemChrome.setEnabledSystemUIMode(
@@ -180,7 +180,7 @@ Future<void> firebaseBackgroundMessageHandler(RemoteMessage message) async {
   );
 }
 
-Future<void> initFirebase(SecureStorageService secureStorage) async {
+Future<void> initFirebase() async {
   try {
     await Firebase.initializeApp();
   } catch (e) {
@@ -191,30 +191,7 @@ Future<void> initFirebase(SecureStorageService secureStorage) async {
   // Vordergrund-Pushes: nur Zähler hochzählen, keine Notification (Hintergrund: firebaseBackgroundMessageHandler)
   await ChatNotifications(container.read(appDependenciesProvider).prefsService).init();
 
-  final FirebaseMessaging messaging = FirebaseMessaging.instance;
-
-  try {
-    await messaging
-        .subscribeToTopic("HazelnutMessenger")
-        .timeout(const Duration(seconds: 5));
-  } catch (e) {
-    // kein Internet o.ä. – Push-Subscription kann später nachgeholt werden
-  }
-
-  try {
-    final String savedToken = await secureStorage.getToken("fcmToken");
-    if (savedToken.isEmpty) {
-      final String fcmToken = await messaging
-          .getToken()
-          .timeout(const Duration(seconds: 5))
-          ?? "";
-      if (fcmToken.isNotEmpty) {
-        await secureStorage.saveToken("fcmToken", fcmToken);
-      }
-    }
-  } catch (e) {
-    // Token-Abruf fehlgeschlagen – App läuft trotzdem weiter
-  }
+  await container.read(authServiceProvider).syncPush();
 }
 
 Future<void> initFullServices() async {

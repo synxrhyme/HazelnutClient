@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
+import 'package:hazelnut_logic/auth_service.dart';
 import 'package:hazelnut_logic/chat_provider.dart';
 import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/loading_provider.dart';
@@ -23,6 +24,7 @@ class _MainPage3State extends ConsumerState<MainPage3> {
   String username = "";
   String version = "";
   bool showDebug = false;
+  bool notifications = false;
   Timer? _statusTimer;
 
   @override
@@ -32,6 +34,9 @@ class _MainPage3State extends ConsumerState<MainPage3> {
     deps.secureStorageService
         .getToken("username")
         .then((v) => mounted ? setState(() => username = v) : null);
+    deps.prefsService
+        .getBool("notifications")
+        .then((v) => mounted ? setState(() => notifications = v ?? false) : null);
     PackageInfo.fromPlatform().then(
       (p) => mounted
           ? setState(() => version = "${p.version} (${p.buildNumber})")
@@ -48,6 +53,21 @@ class _MainPage3State extends ConsumerState<MainPage3> {
   void dispose() {
     _statusTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _setNotifications(bool wanted) async {
+    final bool active = await ref.read(authServiceProvider).setNotifications(wanted);
+    if (!mounted) return;
+    setState(() => notifications = active);
+    if (wanted && !active) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Bitte erlaube Benachrichtigungen für Hazelnut in den Android-Einstellungen.",
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _deleteAccount() async {
@@ -144,6 +164,19 @@ class _MainPage3State extends ConsumerState<MainPage3> {
             ),
             title: Text("App-Version", style: labelStyle),
             subtitle: Text(version, style: valueStyle),
+          ),
+          SwitchListTile(
+            secondary: Icon(
+              Icons.notifications_rounded,
+              color: theme.accent.shade400,
+            ),
+            title: Text(
+              "Benachrichtigungen",
+              style: TextStyle(color: theme.text, fontSize: 16),
+            ),
+            subtitle: Text("Zustellung über Google", style: labelStyle),
+            value: notifications,
+            onChanged: _setNotifications,
           ),
           Divider(color: theme.neutral.shade300),
           ListTile(

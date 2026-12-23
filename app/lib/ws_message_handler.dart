@@ -353,6 +353,13 @@ void onMessage(Map<String, dynamic> data) async {
       break;
     }
 
+    case "set_push_response": {
+      if (statusCode == StatusCodes.SUCCESS) {
+        await dependencies.secureStorageService.saveToken("fcmToken", data["body"]["fcmToken"] ?? "");
+      }
+      break;
+    }
+
     case "chat_member_joined": {
       final Map<String, dynamic> body = Map<String, dynamic>.from(data["body"]);
       final int chatId = body["chatId"];
@@ -413,7 +420,7 @@ void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies depen
     case StatusCodes.SUCCESS: {
       await secureStorage.saveToken("userId",       data["body"]["userId"].toString());
       await secureStorage.saveToken("username",     data["body"]["username"].toString());
-      await secureStorage.saveToken("fcmToken",     data["body"]["fcmToken"].toString());
+      await secureStorage.saveToken("fcmToken",     data["body"]["fcmToken"] ?? "");
 
       await secureStorage.saveToken("authToken",    data["body"]["authToken"].toString());
 
