@@ -76,4 +76,4 @@ Die App verbindet sich fest mit `hazelnut.synxrhyme.com`. Wer gegen einen eigene
 
 ## Lizenz
 
-MIT
+[MIT](LICENSE)
