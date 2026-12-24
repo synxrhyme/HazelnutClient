@@ -48,7 +48,6 @@ app/                          Bootstrap/Entry, Firebase, OS-Integration
   lib/main.dart               App-Start, globale Keys (navigatorKey, container, ...)
   lib/init_service.dart       Dependency-Aufbau, Provider-Overrides, DB/Firebase/WS-Init
   lib/ws_message_handler.dart eingehende Server-Nachrichten
-  lib/deprecated.dart         toter Code, nicht als Referenz nutzen
 packages/hazelnut_logic/      Services, Provider, WebSocket, Krypto, SQLCipher
 packages/hazelnut_ui/         alle Screens/Widgets/Theme
 packages/hazelnut_shared/     Models, StatusCodes, navigatorKeyProvider
