@@ -1,8 +1,13 @@
 package com.synxrhyme.hazelnut
 
+import android.content.Intent
 import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import androidx.core.app.Person
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -52,7 +57,27 @@ class MainActivity : FlutterActivity() {
                     result.error("KEYSTORE", e.message, null)
                 }
             }
+
+        // Gegenstück: publishChatShortcuts in local_notifications.dart
+        MethodChannel(messenger, "hazelnut/chat_shortcuts").setMethodCallHandler { call, result ->
+            val chats = call.arguments as Map<*, *>
+            // shortcut: Android erlaubt meist 15, weitere Chats erscheinen als normale Benachrichtigung; bei Bedarf die aktivsten zuerst
+            val shortcuts = chats.entries.take(ShortcutManagerCompat.getMaxShortcutCountPerActivity(this))
+                .map { (id, name) -> chatShortcut(id as String, name as String) }
+            result.success(ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts))
+        }
     }
+
+    // Erst mit langlebigem Shortcut behandelt Android die Benachrichtigung eines Chats als Unterhaltung und reiht sie oben ein
+    private fun chatShortcut(chatId: String, name: String) =
+        ShortcutInfoCompat.Builder(this, "chat_$chatId")
+            .setShortLabel(name.ifBlank { "Chat" })
+            .setLongLived(true)
+            .setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher))
+            .setPerson(Person.Builder().setName(name).setKey("chat_$chatId").build())
+            // Wie ein Tipp auf die Benachrichtigung: flutter_local_notifications öffnet damit den Chat
+            .setIntent(Intent(this, MainActivity::class.java).setAction("SELECT_NOTIFICATION").putExtra("payload", chatId))
+            .build()
 
     private fun createDeviceKey() {
         KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").run {

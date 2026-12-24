@@ -45,6 +45,8 @@ class InitService {
       messageProvider.loadUserId(dependencies.secureStorageService),
     ]);
 
+    container.listen(chatProviderProvider, (_, chats) => publishChatShortcuts(chats.chats), fireImmediately: true);
+
     dependencies.webSocketBus.on('USER_SIGNED_OUT').listen((_) {
       FlutterLocalNotificationsPlugin().cancelAll(); // sie zeigen Nachrichten des alten Kontos
       container.updateOverrides([

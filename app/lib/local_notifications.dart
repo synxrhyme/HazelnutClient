@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:hazelnut/main.dart';
@@ -9,9 +10,16 @@ import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/message_provider.dart';
 import 'package:hazelnut_logic/push_message.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
+import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_ui/pages/chat_screen.dart';
 
 const _initSettings = InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher'));
+
+/// Meldet die Chats bei Android als Unterhaltungen an, damit ihre Benachrichtigungen oben stehen (Gegenstück: MainActivity.kt).
+void publishChatShortcuts(List<ChatModel> chats) =>
+    const MethodChannel('hazelnut/chat_shortcuts')
+        .invokeMethod('set', {for (final chat in chats) "${chat.chatId}": chat.chatName})
+        .catchError((e) => debugPrint("[Push] Chats nicht angemeldet: $e"));
 
 Future<void> _lastPush = Future.value();
 
@@ -53,7 +61,7 @@ Future<void> _handleBackgroundMessage(RemoteMessage message) async {
   }
 }
 
-NotificationDetails _details([StyleInformation? style]) => NotificationDetails(
+NotificationDetails _details([StyleInformation? style, String? shortcutId]) => NotificationDetails(
   android: AndroidNotificationDetails(
     'default_channel_id',
     'Standard',
@@ -62,6 +70,7 @@ NotificationDetails _details([StyleInformation? style]) => NotificationDetails(
     category: AndroidNotificationCategory.message,
     icon: '@drawable/notification_icon',
     styleInformation: style,
+    shortcutId: shortcutId,
   ),
 );
 
@@ -88,7 +97,7 @@ Future<void> _showMessage(FlutterLocalNotificationsPlugin plugin, PushMessage pu
           Person(key: message.senderId, name: message.senderName),
         ),
       ]..sort((a, b) => a.timestamp.compareTo(b.timestamp)), // FCM garantiert keine Reihenfolge
-    )),
+    ), "chat_${message.chatId}"),
     payload: "${message.chatId}",
   );
 }
