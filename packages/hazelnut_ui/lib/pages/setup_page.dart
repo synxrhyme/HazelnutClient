@@ -25,7 +25,7 @@ class _SetupPage extends ConsumerState<SetupPage> {
   bool onLastPage = false;
   bool onFirstPage = true;
 
-  bool canGoNextPage = true;
+  bool nameValid = false;
   int _index = 0;
 
   String username = "";
@@ -56,6 +56,8 @@ class _SetupPage extends ConsumerState<SetupPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).extension<CustomColors>()!;
+    // Seite 2 meldet sich schon, während Seite 1 sichtbar ist: ihr Name sperrt nur Seite 2
+    final canGoNextPage = _index != 1 || nameValid;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -69,29 +71,23 @@ class _SetupPage extends ConsumerState<SetupPage> {
           children: [
             PageView(
               physics: NeverScrollableScrollPhysics(),
+              // Baut die Nachbarseite vorab, sonst fällt der Aufbau des Textfelds in die Animation
+              allowImplicitScrolling: true,
               controller: pageController,
               onPageChanged: (index) {
                 setState(() {
                   _index = index;
                   onFirstPage = (index == 0);
                   onLastPage  = (index == 2);
-        
-                  if (onFirstPage || onLastPage) canGoNextPage = true;
                 });
               },
               children: [
-                SetupPage1(
-                  callback: (value) {
-                    setState(() {
-                      canGoNextPage = value;
-                    });
-                  },
-                ),
+                SetupPage1(),
                 SetupPage2(
                   controller: usernameController,
                   callback: (value, name) {
                     setState(() {
-                      canGoNextPage = value;
+                      nameValid = value;
                     });
       
                     username = name;

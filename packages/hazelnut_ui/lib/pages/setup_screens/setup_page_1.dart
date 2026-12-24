@@ -5,8 +5,7 @@ import "package:hazelnut_logic/auth_service.dart";
 import "package:hazelnut_ui/theme.dart";
 
 class SetupPage1 extends ConsumerStatefulWidget {
-  final void Function(bool value) callback;
-  const SetupPage1({ super.key, required this.callback });
+  const SetupPage1({ super.key });
 
   @override
   ConsumerState<SetupPage1> createState() => _SetupPage1State();
@@ -36,7 +35,6 @@ class _SetupPage1State extends ConsumerState<SetupPage1> {
     final bool result = await ref.read(authServiceProvider).setNotifications(wanted);
     if (!mounted) return;
     setState(() => active = result);
-    widget.callback(true);
   }
 
   @override
