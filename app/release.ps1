@@ -51,7 +51,7 @@ foreach ($abi in "arm64-v8a", "armeabi-v7a") {
     if (-not ($certs -match "certificate SHA-256 digest: $ReleaseCert")) { throw "$apk ist nicht mit dem Release-Key signiert." }
     $name = "hazelnut-$version-$abi.apk"
     Copy-Item $apk "$staging\$name"
-    $latest[$abi] = [ordered]@{ file = $name; mb = [math]::Round((Get-Item $apk).Length / 1MB) }
+    $latest[$abi] = [ordered]@{ file = $name; mb = [math]::Round((Get-Item $apk).Length / 1MB); sha256 = (Get-FileHash $apk).Hash.ToLower() }
 }
 [IO.File]::WriteAllText("$staging\latest.json", ($latest | ConvertTo-Json))
 
