@@ -93,10 +93,10 @@ class DesktopSession {
         : Connection.offline;
   }
 
-  void _notify(MessageModel message) {
+  Future<void> _notify(MessageModel message) async {
     // Wer die App gerade benutzt, sieht die Zahl in der Chatliste
-    if (!shell.preferences.notify || WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) return;
-    if (message.senderId == container.read(messageProviderProvider).userId) return;
+    if (!shell.preferences.notify || message.senderId == container.read(messageProviderProvider).userId) return;
+    if (await shell.isInFront()) return;
 
     final chat = container.read(chatProviderProvider).chats.where((c) => c.chatId == message.chatId).firstOrNull;
     final preview = shell.preferences.preview;

@@ -36,7 +36,7 @@ class DesktopPreferences {
 }
 
 /// Verbindung zum Betriebssystem: Fenster, Infobereich, Meldungen, Autostart.
-class DesktopShell with WindowListener, TrayListener {
+class DesktopShell extends ChangeNotifier with WindowListener, TrayListener {
   DesktopShell(this.preferences);
 
   final DesktopPreferences preferences;
@@ -133,12 +133,21 @@ class DesktopShell with WindowListener, TrayListener {
     await windowManager.focus();
   }
 
+  /// Ob man das Fenster gerade vor sich hat. Der Lifecycle von Flutter bleibt unter Windows
+  /// auch bei verstecktem Fenster auf `resumed`.
+  Future<bool> isInFront() async => await windowManager.isVisible() && await windowManager.isFocused();
+
   Future<bool> isAutostart() => launchAtStartup.isEnabled();
   Future<void> setAutostart(bool value) => value ? launchAtStartup.enable() : launchAtStartup.disable();
 
   Future<void> quit() async {
     if (_trayReady) await trayManager.destroy();
     await windowManager.destroy();
+  }
+
+  @override
+  void onWindowEvent(String eventName) {
+    if (eventName == "focus" || eventName == "show") notifyListeners();
   }
 
   @override

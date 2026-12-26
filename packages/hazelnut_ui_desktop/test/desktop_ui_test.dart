@@ -88,6 +88,9 @@ class _Socket implements WebSocketService {
 class _Shell extends DesktopShell {
   _Shell(super.preferences);
   bool autostart = false;
+  bool inFront = true;
+  @override
+  Future<bool> isInFront() async => inFront;
   @override
   Future<bool> isAutostart() async => autostart;
   @override
@@ -148,8 +151,6 @@ Future<_App> _open(WidgetTester tester, {Size size = const Size(1280, 800), bool
   SharedPreferences.setMockInitialValues({"setupComplete": registered});
   PackageInfo.setMockInitialValues(
       appName: "hazelnut", packageName: "hazelnut", version: "1.0.2", buildNumber: "1", buildSignature: "");
-
-  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
   final db = _Db();
   if (!empty) {
@@ -243,6 +244,20 @@ void main() {
     expect(app.socket.sent.where((m) => m["header"] == "new_message"), hasLength(1));
     expect(app.db.messages.last.text, "Ich");
     expect(tester.widget<TextField>(_message()).controller!.text, isEmpty);
+  });
+
+  testWidgets("Hinter anderen Fenstern gilt ein offener Chat nicht als gelesen", (tester) async {
+    final app = await _open(tester);
+    final shell = app.session.shell as _Shell..inFront = false;
+    await tester.tap(find.text("LAN-Abend"));
+    await tester.pumpAndSettle();
+    expect(app.db.read, isEmpty);
+
+    shell
+      ..inFront = true
+      ..onWindowEvent("focus");
+    await tester.pumpAndSettle();
+    expect(app.db.read, contains(2));
   });
 
   testWidgets("Entwürfe bleiben je Chat erhalten", (tester) async {

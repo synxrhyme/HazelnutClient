@@ -53,6 +53,9 @@ class _Prefs implements PreferencesService {
 class _Shell extends DesktopShell {
   _Shell(super.preferences);
   final List<String> notifications = [];
+  bool inFront = true;
+  @override
+  Future<bool> isInFront() async => inFront;
   @override
   Future<void> notify({required int chatId, required String title, required String body}) async =>
       notifications.add('$title | $body');
@@ -169,7 +172,7 @@ void main() {
     expect((await anna.session.deps.databaseService.getUsersForChat(chatId)).single.username, 'ben');
 
     // Fenster im Hintergrund: Meldung ja, gelesen erst beim Öffnen
-    TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    anna.shell.inFront = ben.shell.inFront = false;
     expect(await anna.actions.sendText(chatId, 'Hallo Ben'), isTrue);
     await _until(() => ben.messages.messagesForChat(chatId).isNotEmpty);
     expect(ben.messages.messagesForChat(chatId).single.text, 'Hallo Ben');
@@ -185,8 +188,7 @@ void main() {
     expect(await ben.actions.sendText(chatId, 'Hallo Anna'), isTrue);
     await _until(() => anna.shell.notifications.isNotEmpty);
     expect(anna.shell.notifications, ['Hazelnut | Neue Nachricht']);
-    TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    anna.shell.inFront = true;
     expect(await ben.actions.sendText(chatId, 'Noch da?'), isTrue);
     await _until(() => anna.messages.messagesForChat(chatId).length == 3);
     expect(anna.shell.notifications, hasLength(1));

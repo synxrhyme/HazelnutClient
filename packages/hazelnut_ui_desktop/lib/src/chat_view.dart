@@ -6,6 +6,7 @@ import 'package:hazelnut_logic/message_provider.dart';
 import 'package:hazelnut_logic/util.dart';
 import 'package:hazelnut_shared/format.dart';
 import 'package:hazelnut_shared/models.dart';
+import 'package:hazelnut_ui_desktop/src/desktop_session.dart';
 import 'package:hazelnut_ui_desktop/src/members_panel.dart';
 import 'package:hazelnut_ui_desktop/src/palette.dart';
 import 'package:hazelnut_ui_desktop/src/widgets.dart';
@@ -30,7 +31,8 @@ class ChatView extends ConsumerStatefulWidget {
   ConsumerState<ChatView> createState() => _ChatViewState();
 }
 
-class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver {
+class _ChatViewState extends ConsumerState<ChatView> {
+  late final _shell = ref.read(sessionProvider).shell;
   late final _text = TextEditingController(text: widget.drafts[widget.chat.chatId]);
   late final _focus = FocusNode(onKeyEvent: _onKey);
   final _scroll = ScrollController();
@@ -39,26 +41,23 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    _shell.addListener(_markRead);
     _text.addListener(() => widget.drafts[widget.chat.chatId] = _text.text);
     Future.microtask(_markRead);
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _shell.removeListener(_markRead);
     _text.dispose();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => _markRead();
-
   // Nur melden, was man wirklich sieht: das Fenster muss im Vordergrund sein
-  void _markRead() {
-    if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+  Future<void> _markRead() async {
+    if (!mounted || !await _shell.isInFront() || !mounted) return;
     ref.read(chatActionsProvider).markRead(widget.chat.chatId);
   }
 
