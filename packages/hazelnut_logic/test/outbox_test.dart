@@ -71,6 +71,8 @@ class _Handshake implements WebSocketHandshake {
   @override
   void setSendMessage(Function(String) sendMessage) => _send = sendMessage;
   @override
+  String appVersion = "1.0.2";
+  @override
   Future<void> initiate() async => _send(jsonEncode({"type": "key_exchange"}));
   @override
   Uint8List? getSessionKey() => _key;
@@ -88,6 +90,8 @@ class _Server {
   Map<String, dynamic>? refresh;
   final List<String> chats = [];
   int logins = 0;
+  int connections = 0;
+  Map<String, dynamic> handshakeResponse = {"statusCode": 0}; // ohne version, wie Server vor dem Abgleich
   int open = 0;
   int maxUnanswered = 0;
   bool answer = true;
@@ -98,6 +102,7 @@ class _Server {
     http.listen((req) async {
       final ws = await WebSocketTransformer.upgrade(req);
       open++;
+      connections++;
       var closed = false;
       var unanswered = 0;
       Future<void> reply(Map<String, dynamic> m) async {
@@ -109,7 +114,7 @@ class _Server {
       ws.listen((raw) async {
         final frame = jsonDecode(raw as String);
         if (frame["type"] == "ping") return ws.add(jsonEncode({"type": "pong"}));
-        if (frame["type"] == "key_exchange") return reply({"header": "handshake_response", "statusCode": 0});
+        if (frame["type"] == "key_exchange") return reply({"header": "handshake_response", ...handshakeResponse});
         final msg = jsonDecode(await _crypto.decryptAES(_key, Map<String, dynamic>.from(frame)));
         if (closed) return;
         if (msg["header"] == "auth") {
@@ -251,6 +256,30 @@ void main() {
     await service.sendRaw(jsonEncode({"header": "refresh_request", "body": {"userId": "u1"}}));
     await _until(() => server.refresh != null, seconds: 5);
     expect(server.refresh, {"userId": "u1", "deviceKey": "K", "deviceSignature": "${base64Encode(_key)}|u1"});
+  });
+
+  for (final response in [
+    {"statusCode": 8, "version": "2.0.0"},
+    {"statusCode": 0, "version": "2.0.0"}, // Server prüft nicht selbst
+  ]) {
+    test("andere Hauptversion $response: kein Login, kein Reconnect", () async {
+      server.handshakeResponse = response;
+      final versions = [];
+      service.webSocketBus.on("VERSION_INCOMPATIBLE").listen(versions.add);
+      await service.connect();
+      await Future.delayed(const Duration(seconds: 4)); // länger als das Reconnect-Intervall
+      expect(versions, ["2.0.0"]);
+      expect(service.isIncompatible, isTrue);
+      expect(server.logins, 0);
+      expect(server.connections, 1);
+    });
+  }
+
+  test("gleiche Hauptversion verbindet sich", () async {
+    server.handshakeResponse = {"statusCode": 0, "version": "1.9.0"};
+    await service.connect();
+    await _until(() => service.isAuthReady, seconds: 5);
+    expect(service.isAuthReady, isTrue);
   });
 
   String createChat(String name) => jsonEncode({"header": "create_chat", "body": {"chatName": name}});

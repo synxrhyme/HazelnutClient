@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hazelnut_logic/crypto_service.dart';
 import 'package:hazelnut_shared/status_codes.dart';
 import 'package:mlkem_native/mlkem768.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 /// App-ID aus der Build-Konfiguration: `--dart-define-from-file=prod.config.json`
 /// (gilt auch für `flutter run`). Compile-time-Konstante, kein Asset in der APK.
@@ -21,6 +22,9 @@ class WebSocketHandshake {
   KeyPair? _mlkemKeyPair;
   crypto.KeyPair? _ed25519KeyPair;
   Uint8List? _sessionKey;
+
+  /// Eigene Version, gesetzt mit [initiate].
+  String appVersion = "";
 
   WebSocketHandshake({
     required this.cryptoService,
@@ -44,6 +48,8 @@ class WebSocketHandshake {
         "App-ID fehlt: mit --dart-define-from-file=prod.config.json bauen/starten",
       );
     }
+
+    appVersion = (await PackageInfo.fromPlatform()).version;
 
     final mlkem = MLKEM768();
     _mlkemKeyPair = mlkem.generateKeyPair();
@@ -75,6 +81,7 @@ class WebSocketHandshake {
       "authPublicKey": base64Encode(ed25519PublicKey.bytes),
       "authSignature": base64Encode(signature.bytes),
       "id": base64Encode(idHash.bytes),
+      "version": appVersion,
     });
 
     _sendMessage(data);

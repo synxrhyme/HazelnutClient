@@ -19,6 +19,9 @@ class StatusCodes {
   static const int APP_ALREADY_REGISTERED = 6;
   static const int FCM_TOKEN_MISSING = 7;
 
+  // handshake_response: Hauptversion von App und Server verschieden
+  static const int VERSION_INCOMPATIBLE = 8;
+
   // create_chat
   static const int CHAT_ALREADY_EXISTS = 100;
 

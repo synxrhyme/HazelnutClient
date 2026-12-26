@@ -122,6 +122,8 @@ class _MainPage3State extends ConsumerState<MainPage3> {
 
     final (String statusText, Color statusColor) = ws.isAuthReady
         ? ("Verbunden", theme.success.shade500!)
+        : ws.isIncompatible
+        ? ("Version passt nicht zum Server", theme.error.shade500!)
         : ws.isConnected
         ? ("Verbinde …", theme.warning.shade500!)
         : ("Offline", theme.error.shade500!);

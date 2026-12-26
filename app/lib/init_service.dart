@@ -22,6 +22,7 @@ import 'package:hazelnut_shared/navigation.dart';
 import 'package:hazelnut_ui/pages/setup_page.dart';
 import 'package:hazelnut_ui/snackbar_utils.dart';
 import 'package:hazelnut_ui/theme.dart';
+import 'package:hazelnut_ui/update_dialog.dart';
 
 class InitService {
   static Future<void> initialize() async {
@@ -96,6 +97,9 @@ class InitService {
   );
 
   static void initWebSocketBusListeners(AppDependencies dependencies) {
+    dependencies.webSocketBus.on('AUTHENTICATED').listen((_) => checkForUpdate(navigatorKey));
+    dependencies.webSocketBus.on('VERSION_INCOMPATIBLE').listen((v) => showIncompatibleVersion(navigatorKey, v));
+
     dependencies.webSocketBus.on('SHOW_SNACKBAR').listen((payload) {
       final p = payload as Map<String, dynamic>;
       final ctx = rootScaffoldMessengerKey.currentContext;

@@ -48,6 +48,10 @@ class WebSocketService {
   bool get isConnected => _connected;
   bool get isAuthReady => _authReady;
 
+  /// Hauptversion von App und Server verschieden: getrennt, kein Reconnect bis zum Neustart.
+  bool get isIncompatible => _incompatible;
+  bool _incompatible = false;
+
   // Zwei getrennte Queues: Raw-Nachrichten bekommen nie Auth-Header,
   // Auth-Nachrichten immer – sie dürfen nicht vermischt werden.
   final Queue<String> _rawQueue  = Queue<String>();
@@ -314,6 +318,16 @@ class WebSocketService {
   Future<void> _handleDecrypted(Map<String, dynamic> data) async {
     switch (data["header"]) {
       case "handshake_response": {
+        // Der Server prüft das auch, aber ältere (auch selbst gehostete) kennen den Abgleich noch nicht
+        final String serverVersion = data["version"] ?? "1.0.0";
+        _incompatible = data["statusCode"] == StatusCodes.VERSION_INCOMPATIBLE ||
+            serverVersion.split(".").first != handshake.appVersion.split(".").first;
+        if (_incompatible) {
+          webSocketBus.emit("VERSION_INCOMPATIBLE", serverVersion);
+          await close(true);
+          break;
+        }
+
         if (data["statusCode"] == StatusCodes.SUCCESS) {
           debugPrint("[WebSocket] Handshake erfolgreich, Verbindung gesichert");
           _transportReady = true;
