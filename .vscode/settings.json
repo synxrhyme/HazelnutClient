@@ -34,5 +34,5 @@
         "statusBar.debuggingBackground": "#541b21",
         "statusBar.debuggingForeground": "#e7e7e7"
     },
-    "terminal.integrated.cwd": "C:\\Users\\sasch\\Desktop\\hazelnut\\hazelnut_android\\app"
+    "terminal.integrated.cwd": "C:\\Users\\sasch\\Desktop\\hazelnut\\HazelnutClient\\app"
 }
