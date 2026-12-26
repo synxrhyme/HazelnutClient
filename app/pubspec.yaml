@@ -51,6 +51,18 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
+# sqlite3 läuft nur unter Windows, die DLL legt windows/CMakeLists.txt daneben. "source: sqlcipher" ginge nicht:
+# das legte in der APK eine zweite libsqlcipher.so neben die von sqflite_sqlcipher.
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name_windows: sqlcipher
+
+dependency_overrides:
+  mlkem_native:
+    path: ../packages/mlkem_native
+
 flutter:
   uses-material-design: true
   assets:

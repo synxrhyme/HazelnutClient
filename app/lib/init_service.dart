@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,7 +49,7 @@ class InitService {
     container.listen(chatProviderProvider, (_, chats) => publishChatShortcuts(chats.chats), fireImmediately: true);
 
     dependencies.webSocketBus.on('USER_SIGNED_OUT').listen((_) {
-      FlutterLocalNotificationsPlugin().cancelAll(); // sie zeigen Nachrichten des alten Kontos
+      if (!Platform.isWindows) FlutterLocalNotificationsPlugin().cancelAll(); // sie zeigen Nachrichten des alten Kontos
       container.updateOverrides([
         appDependenciesProvider.overrideWithValue(dependencies),
         setupCompleteProvider.overrideWithValue(false),
@@ -146,6 +147,7 @@ class InitService {
 }
 
 Future<void> initFirebase() async {
+  if (Platform.isWindows) return; // FCM gibt es dort nicht
   try {
     await Firebase.initializeApp();
   } catch (e) {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:firebase_app_installations/firebase_app_installations.dart';
@@ -116,7 +117,7 @@ class AuthService {
 
   /// Speichert die Wahl zu Benachrichtigungen. Rückgabe: ob sie jetzt an sind (Android kann sie verweigern).
   Future<bool> setNotifications(bool wanted) async {
-    final bool active = wanted &&
+    final bool active = wanted && !Platform.isWindows && // FCM gibt es unter Windows nicht
         (await FirebaseMessaging.instance.requestPermission()).authorizationStatus == AuthorizationStatus.authorized;
     await prefsService.setBool("notifications", active);
     unawaited(syncPush());

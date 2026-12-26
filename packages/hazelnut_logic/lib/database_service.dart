@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
-import 'package:sqflite_sqlcipher/sqflite.dart';
+import 'package:hazelnut_logic/encrypted_database.dart';
+import 'package:sqflite_sqlcipher/sqflite.dart' hide deleteDatabase, getDatabasesPath, openDatabase;
 import 'package:path/path.dart';
 import 'package:hazelnut_shared/models.dart';
 

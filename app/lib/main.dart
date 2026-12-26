@@ -1,3 +1,5 @@
+import "dart:io";
+
 import "package:flutter_native_splash/flutter_native_splash.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import 'package:flutter/services.dart';
@@ -29,7 +31,7 @@ Future<void> main() async {
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
   // Einmal pro Engine registrieren, vor allem anderen; doppelte Starts verhindert das Plugin
   // selbst (Log "duplicate background isolate" nach Neustart der Activity ist harmlos).
-  FirebaseMessaging.onBackgroundMessage(firebaseBackgroundMessageHandler);
+  if (!Platform.isWindows) FirebaseMessaging.onBackgroundMessage(firebaseBackgroundMessageHandler);
   runApp(const _InitWrapper());
 
   WidgetsBinding.instance.addPostFrameCallback((_) {

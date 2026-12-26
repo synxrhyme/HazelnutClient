@@ -87,6 +87,17 @@ if(PLUGIN_BUNDLED_LIBRARIES)
     COMPONENT Runtime)
 endif()
 
+# SQLCipher für packages/hazelnut_logic/lib/encrypted_database.dart; Version passend zu sqlite3 in pubspec.lock,
+# Prüfsumme aus dessen lib/src/hook/asset_hashes.dart.
+set(SQLCIPHER_DLL "${CMAKE_BINARY_DIR}/sqlcipher.dll")
+file(DOWNLOAD
+  "https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-3.5.2/sqlcipher.x64.windows.dll"
+  "${SQLCIPHER_DLL}"
+  EXPECTED_HASH SHA256=1a4b81f2027adf809bcb9a8a2cecae3506ec62ebc9a5391d2fd5f4bfbdda4f0c
+  TLS_VERIFY ON)
+install(FILES "${SQLCIPHER_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")
 install(DIRECTORY "${NATIVE_ASSETS_DIR}"
