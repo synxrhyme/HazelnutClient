@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut/deps.dart';
 import 'package:hazelnut/local_notifications.dart';
 import 'package:hazelnut/main.dart';
-import 'package:hazelnut/ws_message_handler.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/app_state_provider.dart';
 import 'package:hazelnut_logic/auth_service.dart';
@@ -18,8 +17,10 @@ import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/message_provider.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
+import 'package:hazelnut_logic/server_message_handler.dart';
 import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/navigation.dart';
+import 'package:hazelnut_ui/pages/main_page.dart';
 import 'package:hazelnut_ui/pages/setup_page.dart';
 import 'package:hazelnut_ui/snackbar_utils.dart';
 import 'package:hazelnut_ui/theme.dart';
@@ -101,6 +102,22 @@ class InitService {
     dependencies.webSocketBus.on('AUTHENTICATED').listen((_) => checkForUpdate(navigatorKey));
     dependencies.webSocketBus.on('VERSION_INCOMPATIBLE').listen((v) => showIncompatibleVersion(navigatorKey, v));
 
+    dependencies.webSocketBus.on('REGISTERED').listen((_) => navigatorKey.currentState?.pushAndRemoveUntil(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 500),
+        settings: const RouteSettings(name: "homePage"),
+        pageBuilder: (context, animation, _) => const HomePage(),
+        transitionsBuilder: (context, animation, _, child) => SlideTransition(
+          position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero)
+              .animate(CurvedAnimation(parent: animation, curve: Curves.easeInOut)),
+          child: child,
+        ),
+      ),
+      (route) => false,
+    ));
+    dependencies.webSocketBus.on('CHATS_REMOVED').listen((_) => navigatorKey.currentState?.popUntil((route) => route.isFirst));
+    dependencies.webSocketBus.on('CHAT_JOINED').listen((_) => navigatorKey.currentState?.pop()); // das Beitreten-Sheet
+
     dependencies.webSocketBus.on('SHOW_SNACKBAR').listen((payload) {
       final p = payload as Map<String, dynamic>;
       final ctx = rootScaffoldMessengerKey.currentContext;
@@ -116,6 +133,12 @@ class InitService {
         case "error": {
           color1 = theme.error.shade500!;
           color2 = theme.error.shade400!;
+          icon = Icons.error_outline_rounded;
+        }
+    
+        case "warning": {
+          color1 = theme.warning.shade500!;
+          color2 = theme.warning.shade400!;
           icon = Icons.error_outline_rounded;
         }
     
@@ -172,6 +195,6 @@ Future<void> initFullServices() async {
   //await ChatNotifications().init();
 
   webSocketService.setUrl("wss://hazelnut.synxrhyme.com/ws/");
-  webSocketService.onMessage = (data) => onMessage(data);
+  webSocketService.onMessage = (data) => handleServerMessage(container, data);
   await webSocketService.connect();
 }

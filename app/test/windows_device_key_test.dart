@@ -18,6 +18,8 @@ import 'package:hazelnut_logic/websocket_bus.dart';
 import 'package:hazelnut_logic/websocket_handshake.dart';
 import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/models.dart';
+// ignore: depend_on_referenced_packages
+import 'package:package_info_plus/package_info_plus.dart';
 
 // Start: flutter test --dart-define=ID=test-identifier test/windows_device_key_test.dart
 // Braucht Node und HazelnutServer (mit node_modules) neben dieser Arbeitskopie. Spricht nie mit dem echten Server.
@@ -109,6 +111,8 @@ Future<String> _loginWithExpiredToken(_Storage storage) async {
 
 void main() {
   setUpAll(() async {
+    PackageInfo.setMockInitialValues(
+        appName: 'hazelnut', packageName: 'hazelnut', version: '1.0.2', buildNumber: '1', buildSignature: '');
     _server = await Process.start('node', ['test/windows_test_server.js', '../../HazelnutServer']);
     _server.stderr.transform(utf8.decoder).listen(stdout.write);
     _lines = StreamIterator(_server.stdout.transform(utf8.decoder).transform(const LineSplitter()));

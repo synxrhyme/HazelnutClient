@@ -1,6 +1,7 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:hazelnut/main.dart';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/auth_service.dart';
 import 'package:hazelnut_logic/chat_provider.dart';
@@ -12,17 +13,18 @@ import 'package:hazelnut_logic/secure_storage_service.dart';
 import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_shared/status_codes.dart';
-import 'package:hazelnut_ui/pages/main_page.dart';
-import 'package:hazelnut_ui/snackbar_utils.dart';
-import 'package:hazelnut_ui/theme.dart';
 
-void onMessage(Map<String, dynamic> data) async {
+/// Verarbeitet Nachrichten des Servers. Die Oberfläche erfährt davon nur über den WebSocketBus:
+/// SHOW_SNACKBAR {severity, title}, REGISTERED, CHATS_REMOVED, CHAT_CREATED und CHAT_JOINED (chatId),
+/// MESSAGE_RECEIVED (MessageModel, nur live).
+Future<void> handleServerMessage(ProviderContainer container, Map<String, dynamic> data) async {
   // Nur Header + Code: der Body kann Auth-/Refresh-Token enthalten (registration_response, refresh_response)
   debugPrint("[WS] ${data["header"]} statusCode=${data["statusCode"]}");
 
   final AppDependencies dependencies = container.read(appDependenciesProvider);
   final WebSocketService webSocketService = dependencies.webSocketService;
-  final CustomColors theme = Theme.of(rootScaffoldMessengerKey.currentContext!).extension<CustomColors>()!;
+  final bus = dependencies.webSocketBus;
+  void notice(String severity, String title) => bus.emit("SHOW_SNACKBAR", {"severity": severity, "title": title});
 
   //-- check message json format
 
@@ -43,14 +45,7 @@ void onMessage(Map<String, dynamic> data) async {
     loader.hide();
     container.read(authServiceProvider).signOut();
 
-    showAnimatedSnackbarGlobal(
-      navigatorKey: navigatorKey,
-      icon: Icons.error_outline_rounded,
-      color1: theme.warning.shade500!,
-      color2: theme.warning.shade400!,
-      title: "User unbekannt",
-      heightOffset: 50,
-    );
+    notice("warning", "User unbekannt");
 
     return;
   }
@@ -59,14 +54,7 @@ void onMessage(Map<String, dynamic> data) async {
     debugPrint("Server error for ${data["header"]}");
     loader.hide();
 
-    showAnimatedSnackbarGlobal(
-      navigatorKey: navigatorKey,
-      icon: Icons.error_outline_rounded,
-      color1: theme.error.shade500!,
-      color2: theme.error.shade400!,
-      title: "Serverfehler, bitte erneut versuchen",
-      heightOffset: 50,
-    );
+    notice("error", "Serverfehler, bitte erneut versuchen");
 
     return;
   }
@@ -77,7 +65,7 @@ void onMessage(Map<String, dynamic> data) async {
   final MessageProvider messageProvider = container.read(messageProviderProvider);
 
   switch (data["header"]) {
-    case "registration_response": handleRegistrationResponse(data, dependencies);
+    case "registration_response": await _handleRegistrationResponse(container, data, dependencies);
 
     // Antwort auf sync_messages (wird nach jedem erfolgreichen Login gesendet):
     // alle Nachrichten, die der Server für uns noch als "nicht empfangen" führt.
@@ -90,7 +78,7 @@ void onMessage(Map<String, dynamic> data) async {
       if (data["body"]?["chats"] != null) {
         final removed = await databaseService.removeDeletedChats(chats);
         if (removed.isNotEmpty) {
-          navigatorKey.currentState?.popUntil((route) => route.isFirst); // evtl. ist ein gelöschter Chat offen
+          bus.emit("CHATS_REMOVED", removed); // evtl. ist ein gelöschter Chat offen
           await messageProvider.loadAll();
           await chatProvider.loadChats();
         }
@@ -145,14 +133,7 @@ void onMessage(Map<String, dynamic> data) async {
     case "chat_creation_response": {
       switch (data["statusCode"]) {
         case StatusCodes.CHAT_ALREADY_EXISTS: {
-          showAnimatedSnackbarGlobal(
-            navigatorKey: navigatorKey,
-            icon: Icons.error_outline_rounded,
-            color1: theme.warning.shade500!,
-            color2: theme.warning.shade400!,
-            title: "Chatname schon vergeben",
-            heightOffset: 50,
-          );
+          notice("warning", "Chatname schon vergeben");
 
           break;
         }
@@ -161,14 +142,8 @@ void onMessage(Map<String, dynamic> data) async {
           // Ersteller ist serverseitig Mitglied → Chat sofort lokal anlegen
           await databaseService.insertChatIntoDb(ChatModel.fromJson(Map<String, dynamic>.from(data["body"] as Map)));
           chatProvider.loadChats();
-          showAnimatedSnackbarGlobal(
-            navigatorKey: navigatorKey,
-            icon: Icons.check_circle_outline_rounded,
-            color1: theme.success.shade500!,
-            color2: theme.success.shade500!,
-            title: "Chaterstellung erfolgreich",
-            heightOffset: 50,
-          );
+          notice("success", "Chaterstellung erfolgreich");
+          bus.emit("CHAT_CREATED", data["body"]["chatId"]);
 
           break;
         }
@@ -181,40 +156,19 @@ void onMessage(Map<String, dynamic> data) async {
     case "join_response": {      
       switch (data["statusCode"]) {
         case StatusCodes.CHAT_NOT_FOUND: {
-          showAnimatedSnackbarGlobal(
-            navigatorKey: navigatorKey,
-            icon: Icons.error_outline_rounded,
-            color1: theme.warning.shade500!,
-            color2: theme.warning.shade400!,
-            title: "Kein Chatroom gefunden",
-            heightOffset: 50,
-          );
+          notice("warning", "Kein Chatroom gefunden");
 
           break;
         }
 
         case StatusCodes.CHAT_WRONG_PASSWORD: {
-          showAnimatedSnackbarGlobal(
-            navigatorKey: navigatorKey,
-            icon: Icons.error_outline_rounded,
-            color1: theme.warning.shade500!,
-            color2: theme.warning.shade400!,
-            title: "Falsches Passwort",
-            heightOffset: 50,
-          );
+          notice("warning", "Falsches Passwort");
 
           break;
         }
 
         case StatusCodes.CHAT_ALREADY_JOINED: {
-          showAnimatedSnackbarGlobal(
-            navigatorKey: navigatorKey,
-            icon: Icons.error_outline_rounded,
-            color1: theme.info.shade500!,
-            color2: theme.info.shade400!,
-            title: "Du bist bereits Mitglied",
-            heightOffset: 50,
-          );
+          notice("info", "Du bist bereits Mitglied");
 
           break;
         }
@@ -249,16 +203,9 @@ void onMessage(Map<String, dynamic> data) async {
             chatProvider.loadChats();
           }
 
-          showAnimatedSnackbarGlobal(
-            navigatorKey: navigatorKey,
-            icon: Icons.check_circle_outline,
-            color1: theme.success.shade500!,
-            color2: theme.success.shade500!,
-            title: "Erfolgreich beigetreten",
-            heightOffset: 50,
-          );
+          notice("success", "Erfolgreich beigetreten");
 
-          navigatorKey.currentState?.pop();
+          bus.emit("CHAT_JOINED", chatModel.chatId);
           break;
         }
       }
@@ -313,7 +260,8 @@ void onMessage(Map<String, dynamic> data) async {
       final MessageModel message = MessageModel.fromJson(data["body"]);
       await databaseService.insertMessageIntoDb(message);
       messageProvider.loadChat(message.chatId);
-      
+      bus.emit("MESSAGE_RECEIVED", message);
+
       final Map<String, dynamic> replyPayload = {
         "header": "received_message",
         "messageId": message.messageId,
@@ -409,12 +357,14 @@ Future<void> markHistoryRead(PreferencesService prefs, int chatId, List<dynamic>
   if (newest.compareTo(current) > 0) await prefs.setString("read_$chatId", newest);
 }
 
-void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies dependencies) async {
+Future<void> _handleRegistrationResponse(
+    ProviderContainer container, Map<String, dynamic> data, AppDependencies dependencies) async {
   final SecureStorageService secureStorage = dependencies.secureStorageService;
   final PreferencesService prefs = dependencies.prefsService;
   final WebSocketService webSocketService = dependencies.webSocketService;
 
-  final CustomColors theme = Theme.of(rootScaffoldMessengerKey.currentContext!).extension<CustomColors>()!;
+  final bus = dependencies.webSocketBus;
+  void notice(String severity, String title) => bus.emit("SHOW_SNACKBAR", {"severity": severity, "title": title});
 
   switch (data["statusCode"]) {
     case StatusCodes.SUCCESS: {
@@ -427,22 +377,7 @@ void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies depen
       await prefs.setBool("setupComplete", true);
       webSocketService.close(false);
 
-      navigatorKey.currentState?.pushAndRemoveUntil(
-        PageRouteBuilder(
-          transitionDuration: Duration(milliseconds: 500),
-          settings: RouteSettings(name: "homePage"),
-          pageBuilder: (context, animation, secondaryAnimation) => HomePage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final slide = Tween<Offset>(begin: Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: Curves.easeInOut));
-
-            return SlideTransition(
-              position: slide,
-              child: child,
-            );
-          },
-        ),
-        (route) => false,
-      );
+      bus.emit("REGISTERED", null);
 
       LoadingService loadingService = container.read(loadingServiceProvider);
       loadingService.hide();
@@ -452,42 +387,21 @@ void handleRegistrationResponse(Map<String, dynamic> data, AppDependencies depen
 
     case StatusCodes.USERNAME_TAKEN: {
       container.read(loadingServiceProvider).hide();
-      showAnimatedSnackbarGlobal(
-        navigatorKey: navigatorKey,
-        icon: Icons.error_outline_rounded,
-        color1: theme.warning.shade500!,
-        color2: theme.warning.shade400!,
-        title: "Username schon vergeben!",
-        heightOffset: 50,
-      );
+      notice("warning", "Username schon vergeben!");
 
       break;
     }
 
     case StatusCodes.APP_ALREADY_REGISTERED: {
       container.read(loadingServiceProvider).hide();
-      showAnimatedSnackbarGlobal(
-        navigatorKey: navigatorKey,
-        icon: Icons.error_outline_rounded,
-        color1: theme.warning.shade500!,
-        color2: theme.warning.shade400!,
-        title: "Diese App wurde\nschon registriert??", // How did this happen?
-        heightOffset: 50,
-      );
+      notice("warning", "Diese App wurde\nschon registriert??");
 
       break;
     }
 
     case StatusCodes.FCM_TOKEN_MISSING: {
       container.read(loadingServiceProvider).hide();
-      showAnimatedSnackbarGlobal(
-        navigatorKey: navigatorKey,
-        icon: Icons.error_outline_rounded,
-        color1: theme.warning.shade500!,
-        color2: theme.warning.shade400!,
-        title: "Push-Dienst nicht erreichbar,\nbitte später erneut versuchen",
-        heightOffset: 50,
-      );
+      notice("warning", "Push-Dienst nicht erreichbar,\nbitte später erneut versuchen");
 
       break;
     }

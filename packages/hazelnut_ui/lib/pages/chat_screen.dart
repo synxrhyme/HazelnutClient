@@ -1,13 +1,10 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
+import 'package:hazelnut_logic/chat_actions.dart';
 import 'package:hazelnut_logic/chat_provider.dart';
 import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/message_provider.dart';
-import 'package:hazelnut_logic/secure_storage_service.dart';
-import 'package:hazelnut_logic/util.dart';
-import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_ui/components/message_list.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -26,21 +23,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
-  late final SecureStorageService secureStorage;
   late final DatabaseService databaseService;
-  late final WebSocketService webSocketService;
-  late final MessageProvider messageProvider;
   late final ChatProvider chatProvider;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    secureStorage = ref.watch(appDependenciesProvider).secureStorageService;
     databaseService = ref.watch(appDependenciesProvider).databaseService;
-    webSocketService = ref.watch(appDependenciesProvider).webSocketService;
 
-    messageProvider = ref.watch(messageProviderProvider);
     chatProvider = ref.watch(chatProviderProvider);
 
     // Kein Neuladen nötig: jede Änderung an msg.db aktualisiert den MessageProvider
@@ -51,9 +42,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   Future<void> _reportRead() async {
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     FlutterLocalNotificationsPlugin().cancel(widget.chatId);
-    final changed = await databaseService.markChatRead(widget.chatId, await secureStorage.getToken("userId"));
-    if (changed > 0) messageProvider.loadChat(widget.chatId); // Badge
-    await webSocketService.sendReadReceipts();
+    await ref.read(chatActionsProvider).markRead(widget.chatId);
   }
 
   @override
@@ -70,66 +59,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
 
   void _sendMessage() async {
-    final text = _controller.text.trim();
-    if (text.isEmpty) return;
-
-    final safeMessage = sanitizeRawInput(text, maxLength: 65536);
-    // Server nimmt nur 10-KB-Frames: verschlüsselt + base64 (4/3) + Token/Metadaten passen damit sicher rein
-    if (utf8.encode(jsonEncode(safeMessage)).length > 6000) {
-      ref.read(appDependenciesProvider).webSocketBus.emit("SHOW_SNACKBAR", {
-        "severity": "error",
-        "title": "Nachricht ist zu lang",
-      });
-      return;
-    }
-
-    final timestamp = DateTime.now().toUtc();
-
-    final messageData = {
-      "messageId":     generateUniqueMessageId(timestamp),
-      "pending":       1,
-      "chatId":        widget.chatId,
-      "text":          safeMessage.toString(),
-      "senderId":      await secureStorage.getToken("userId"),
-      "senderName":    await secureStorage.getToken("username"),
-      "sentTimestamp": timestamp.toIso8601String(),
-    };
-
-    try {
-      await databaseService.insertMessageIntoDb(MessageModel.fromJson(messageData));
-      messageProvider.loadChat(widget.chatId);
-    }
-
-    catch (error) {
-      debugPrint("Error saving message: $error");
-
-      if (error.toString().contains("UNIQUE constraint failed")) {  // messageId not unique
-        String newMessageId = generateUniqueMessageId(timestamp);
-        
-        if (newMessageId == messageData["messageId"]) { // for the MINIMAL chances of 2 collisions
-          debugPrint("New message ID is the same as the old one, generating a new one");
-          newMessageId = generateUniqueMessageId(timestamp);
-        }
-
-        messageData["messageId"] = newMessageId;
-        await databaseService.insertMessageIntoDb(MessageModel.fromJson(messageData));
-        messageProvider.loadChat(widget.chatId);
-      }
-      
-      else {
-        // idk
-        return;
-      }
-    }
-
-    final message = {
-      "header": "new_message",
-      "body": messageData
-    };
-
-    webSocketService.sendMessage(jsonEncode(message));
-
-    if (mounted) _controller.clear();
+    if (await ref.read(chatActionsProvider).sendText(widget.chatId, _controller.text) && mounted) _controller.clear();
   }
 
   @override
