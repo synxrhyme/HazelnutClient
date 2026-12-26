@@ -12,6 +12,8 @@ dependencies:
     sdk: flutter
   hazelnut_ui:
     path: ../packages/hazelnut_ui
+  hazelnut_ui_desktop:
+    path: ../packages/hazelnut_ui_desktop
   hazelnut_shared:
     path: ../packages/hazelnut_shared
   hazelnut_logic:

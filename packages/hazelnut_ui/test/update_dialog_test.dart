@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hazelnut_ui/update_dialog.dart';
+import 'package:hazelnut_logic/version_check.dart';
 
 void main() {
   test("nur eine höhere Version gilt als neuer", () {

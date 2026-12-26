@@ -13,14 +13,16 @@ cd app
 flutter pub get
 flutter analyze
 flutter run
+flutter build windows --release  # Desktop, braucht Visual Studio 2022
 flutter build apk --release      # Release: app/build.bat (obfuscate + prod.config.json)
 ```
 
 - Starten/Bauen immer mit `--dart-define-from-file=prod.config.json` (im Ordner `app/`),
   sonst ist die App-ID leer und der Handshake bricht mit einem `StateError` ab.
-- `flutter test` scheitert auf Windows: `mlkem_native` baut native Assets und übergibt
-  GCC-Flags (`/Wextra`) an MSVC. Es existiert außerdem nur der kaputte Default-Test
-  `app/test/widget_test.dart`. Verifikation: `flutter analyze` + manueller Android-Run.
+- Tests aus `app/` starten, auch die der Pakete: `flutter test ../packages/hazelnut_logic/test`. Nur `app` nutzt die
+  Kopie `packages/mlkem_native`, die sich mit MSVC bauen lässt. Datenbanktests brauchen `sqlcipher.dll` im PATH
+  (`app/build/windows/x64/runner/Release`), Servertests zusätzlich `--dart-define=ID=test-identifier`.
+  `app/test/widget_test.dart` ist die kaputte Flutter-Vorlage.
 - Kein CI, kein separates Lint-/Format-Script. `analysis_options.yaml` lockert
   `flutter_lints` (u. a. `avoid_print` aus).
 
@@ -47,14 +49,17 @@ flutter build apk --release      # Release: app/build.bat (obfuscate + prod.conf
 app/                          Bootstrap/Entry, Firebase, OS-Integration
   lib/main.dart               App-Start, globale Keys (navigatorKey, container, ...)
   lib/init_service.dart       Dependency-Aufbau, Provider-Overrides, DB/Firebase/WS-Init
-  lib/ws_message_handler.dart eingehende Server-Nachrichten
+  lib/main_desktop.dart       Einstieg für Windows, Linux und macOS (main.dart leitet weiter)
 packages/hazelnut_logic/      Services, Provider, WebSocket, Krypto, SQLCipher
-packages/hazelnut_ui/         alle Screens/Widgets/Theme
+packages/hazelnut_ui/         Oberfläche fürs Handy
+packages/hazelnut_ui_desktop/ Oberfläche für den Computer, Fenster, Infobereich, Meldungen
 packages/hazelnut_shared/     Models, StatusCodes, navigatorKeyProvider
 ```
 
-Abhängigkeitsrichtung: `app` → `hazelnut_ui` → `hazelnut_logic` → `hazelnut_shared`.
-`app` hängt zusätzlich direkt an allen drei Packages. Kein Publish nötig;
+Abhängigkeitsrichtung: `app` → `hazelnut_ui` oder `hazelnut_ui_desktop` → `hazelnut_logic` → `hazelnut_shared`.
+Die beiden Oberflächen kennen sich nicht. Eingehende Nachrichten verarbeitet `hazelnut_logic/server_message_handler.dart`
+und meldet sie der Oberfläche nur über den `WebSocketBus`.
+`app` hängt zusätzlich direkt an allen Packages. Kein Publish nötig;
 Änderungen in `packages/` wirken nach `flutter pub get` in `app/`.
 
 ## Dependency Injection (leicht zu übersehen)
@@ -133,7 +138,7 @@ Abhängigkeitsrichtung: `app` → `hazelnut_ui` → `hazelnut_logic` → `hazeln
   `wss://hazelnut.synxrhyme.com/ws/`; vor Debug-Vergleichen Deploy-Commit und
   Server-Log prüfen.
 - `received_message`: Client sendet `messageId` auf Top-Level
-  (`ws_message_handler.dart`), Server liest `body.messageId` + `body.receiverId`
+  (`server_message_handler.dart`), Server liest `body.messageId` + `body.receiverId`
   (`machines/appMachine.js`) und ignoriert den Auth-Code. Auf Erfolg antwortet der
   Server mit verschlüsseltem `null`, nicht mit `received_message_response`; der
   Client-Case dafür ist tot. Vor Änderungen beide Seiten abgleichen.

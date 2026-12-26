@@ -8,21 +8,18 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hazelnut_logic/crypto_service.dart';
 import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/device_key_service.dart';
 import 'package:hazelnut_logic/device_key_windows.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
-import 'package:hazelnut_logic/secure_storage_service.dart';
 import 'package:hazelnut_logic/websocket_bus.dart';
 import 'package:hazelnut_logic/websocket_handshake.dart';
 import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/models.dart';
-// ignore: depend_on_referenced_packages
-import 'package:package_info_plus/package_info_plus.dart';
+
+import 'local_server.dart';
 
 // Start: flutter test --dart-define=ID=test-identifier test/windows_device_key_test.dart
-// Braucht Node und HazelnutServer (mit node_modules) neben dieser Arbeitskopie. Spricht nie mit dem echten Server.
 const _keyName = 'hazelnut_device_key_test';
 const _store = WindowsDeviceKeyStore(_keyName);
 
@@ -31,31 +28,9 @@ class _TestDeviceKey extends DeviceKeyService {
   _TestDeviceKey() : super(_store);
 }
 
-class _Crypto extends CryptoService {
-  _Crypto(this.serverKey);
-  final String serverKey;
-
-  // Nur der erwartete Schlüssel ist der des Testservers, geprüft wird wie immer
-  @override
-  Future<bool> verifyServerSignature(Uint8List ciphertext, Uint8List signature, Uint8List publicKey, int timestamp) {
-    expect(base64Encode(publicKey), serverPublicKey);
-    return super.verifyServerSignature(ciphertext, signature, base64Decode(serverKey), timestamp);
-  }
-}
-
 class _Db implements DatabaseService {
   @override
   Future<List<MessageModel>?> getPendingMessages() async => null;
-  @override
-  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
-}
-
-class _Storage implements SecureStorageService {
-  final Map<String, String> tokens = {};
-  @override
-  Future<String> getToken(String key) async => tokens[key] ?? '';
-  @override
-  Future<void> saveToken(String key, String token) async => tokens[key] = token;
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -69,26 +44,18 @@ class _Prefs implements PreferencesService {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-late Process _server;
-late StreamIterator<String> _lines;
-late Map<String, dynamic> _info;
+late LocalServer _server;
 
-Future<dynamic> _ask(Map<String, dynamic> request) async {
-  _server.stdin.writeln(jsonEncode(request));
-  await _lines.moveNext();
-  return jsonDecode(_lines.current);
-}
-
-WebSocketService _service(_Storage storage, WebSocketBus bus, {required bool setupComplete}) {
-  final cryptoService = _Crypto(_info['serverKey']);
+WebSocketService _service(MemoryStorage storage, WebSocketBus bus, {required bool setupComplete}) {
+  final cryptoService = _server.crypto();
   return WebSocketService(
     webSocketBus: bus, secureStorage: storage, preferences: _Prefs(setupComplete), databaseService: _Db(),
     handshake: WebSocketHandshake(cryptoService: cryptoService), cryptoService: cryptoService, deviceKey: _TestDeviceKey(),
-  )..setUrl('ws://127.0.0.1:${_info['port']}');
+  )..setUrl(_server.url);
 }
 
 /// App-Start mit abgelaufenem Token: Login, Erneuerung mit dem Geräteschlüssel, neuer Login. Liefert das letzte Ereignis.
-Future<String> _loginWithExpiredToken(_Storage storage) async {
+Future<String> _loginWithExpiredToken(MemoryStorage storage) async {
   final bus = WebSocketBus();
   final service = _service(storage, bus, setupComplete: true);
   storage.tokens['authToken'] = 'abgelaufen';
@@ -110,19 +77,11 @@ Future<String> _loginWithExpiredToken(_Storage storage) async {
 }
 
 void main() {
-  setUpAll(() async {
-    PackageInfo.setMockInitialValues(
-        appName: 'hazelnut', packageName: 'hazelnut', version: '1.0.2', buildNumber: '1', buildSignature: '');
-    _server = await Process.start('node', ['test/windows_test_server.js', '../../HazelnutServer']);
-    _server.stderr.transform(utf8.decoder).listen(stdout.write);
-    _lines = StreamIterator(_server.stdout.transform(utf8.decoder).transform(const LineSplitter()));
-    await _lines.moveNext();
-    _info = jsonDecode(_lines.current);
-  });
+  setUpAll(() async => _server = await LocalServer.start());
   setUp(_store.delete);
   tearDownAll(() async {
     await _store.delete();
-    await _server.stdin.close();
+    await _server.stop();
   });
 
   test('DER: führende Nullen fallen weg, hohes Bit bekommt eine Null', () {
@@ -138,11 +97,11 @@ void main() {
   });
 
   test('Server akzeptiert 3000 umgewandelte Signaturen, darunter solche mit führenden Nullen', () async {
-    final raw = await _ask({'op': 'raw', 'count': 3000});
+    final raw = await _server.ask({'op': 'raw', 'count': 3000});
     final signatures = [for (final s in raw['signatures']) base64Decode(s)];
     expect(signatures.where((s) => s[0] == 0 || s[32] == 0), isNotEmpty);
     final key = base64Encode(p256PublicKeyToDer(base64Decode(raw['xy'])));
-    final hashes = await _ask({'op': 'verify', 'items': [
+    final hashes = await _server.ask({'op': 'verify', 'items': [
       for (final s in signatures)
         {'deviceKey': key, 'deviceSignature': base64Encode(ecdsaSignatureToDer(s)), 'userId': '', 'sessionKey': raw['sessionKey']},
     ]});
@@ -157,7 +116,7 @@ void main() {
     expect({for (final p in proofs) p['deviceKey']}, hasLength(1));
 
     Map<String, dynamic> item(String userId, Uint8List key) => {...proofs.first, 'userId': userId, 'sessionKey': base64Encode(key)};
-    final hashes = await _ask({'op': 'verify', 'items': [
+    final hashes = await _server.ask({'op': 'verify', 'items': [
       item('u1', session), item('u2', session), item('u1', Uint8List(32)),
     ]});
     expect(hashes, [base64Encode(sha256.convert(base64Decode(proofs.first['deviceKey']!)).bytes), null, null]);
@@ -187,7 +146,7 @@ void main() {
   });
 
   test('Registrieren und Token erneuern am lokalen Server', () async {
-    final storage = _Storage();
+    final storage = MemoryStorage();
     final service = _service(storage, WebSocketBus(), setupComplete: false);
     final answer = Completer<Map<String, dynamic>>();
     service.onMessage = (data) {
@@ -201,7 +160,7 @@ void main() {
     expect(signup['statusCode'], 0);
     storage.tokens['userId'] = signup['body']['userId'];
 
-    final users = await _ask({'op': 'users'}) as List;
+    final users = await _server.ask({'op': 'users'}) as List;
     final key = (await _TestDeviceKey().proof(Uint8List(32), ''))['deviceKey']!;
     expect(users.single['deviceKeyHash'], base64Encode(sha256.convert(base64Decode(key)).bytes));
 

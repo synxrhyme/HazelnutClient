@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/device_key_service.dart';
 import 'package:hazelnut_logic/loading_provider.dart';
@@ -10,7 +9,9 @@ import 'package:hazelnut_logic/websocket_handshake.dart';
 import 'package:hazelnut_logic/crypto_service.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
 
-Future<AppDependencies> createDependencies(GlobalKey<NavigatorState> navigatorKey) async {
+const serverUrl = "wss://hazelnut.synxrhyme.com/ws/";
+
+Future<AppDependencies> createDependencies() async {
   final secureStorageService = SecureStorageService();
   final prefsService = await PreferencesService.create();
   final databaseService = await DatabaseService.create(secureStorage: secureStorageService);

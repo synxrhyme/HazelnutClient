@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hazelnut_logic/crypto_service.dart';
 import 'package:hazelnut_logic/database_service.dart';
 import 'package:hazelnut_logic/device_key_service.dart';
+import 'package:hazelnut_logic/frame_log.dart';
 import 'package:hazelnut_logic/preferences_service.dart';
 import 'package:hazelnut_logic/secure_storage_service.dart';
 import 'package:hazelnut_logic/websocket_bus.dart';
@@ -32,6 +33,9 @@ class WebSocketService {
   });
 
   void Function(Map<String, dynamic>)? onMessage;
+
+  /// Für die Debug-Ansicht am Desktop, sonst null.
+  FrameLog? frameLog;
 
   // IVs der laufenden Verbindung: ein bekannter IV ist ein erneut eingespieltes Paket
   final Set<String> _seenIvs = {};
@@ -90,6 +94,7 @@ class WebSocketService {
   // Kein Encrypt, kein Auth. Wird ausschließlich vom Handshake genutzt.
   void _sendPlain(dynamic data) {
     _socket?.add(data);
+    if (frameLog != null) frameLog!.add(sent: true, json: jsonDecode(data), bytes: (data as String).length);
   }
 
   // ── Private: verschlüsseln + direkt senden ───────────────────────────────
@@ -113,7 +118,10 @@ class WebSocketService {
       return false;
     }
     // Reconnect während des Verschlüsselns: Key passt nicht mehr zum neuen Socket
-    if (identical(socket, _socket)) socket.add(frame);
+    if (identical(socket, _socket)) {
+      socket.add(frame);
+      frameLog?.add(sent: true, json: jsonDecode(raw), bytes: frame.length);
+    }
     return true;
   }
 
@@ -287,6 +295,7 @@ class WebSocketService {
     try {
       final raw = message.toString();
       final Map<String, dynamic> rawData = jsonDecode(raw);
+      if (rawData["type"] != "enc") frameLog?.add(sent: false, json: rawData, bytes: raw.length);
 
       if (rawData["type"] == "pong") {
         _lastPongTime = DateTime.now();
@@ -308,7 +317,9 @@ class WebSocketService {
           debugPrint("[WebSocket] Wiederholtes Paket verworfen");
           return;
         }
-        await _handleDecrypted(jsonDecode(decrypted));
+        final json = jsonDecode(decrypted);
+        frameLog?.add(sent: false, json: json, bytes: raw.length);
+        await _handleDecrypted(json);
       }
     } catch (e) {
       debugPrint('[WebSocket] Error processing message (${message.toString()}): $e');
@@ -444,7 +455,7 @@ class WebSocketService {
       _sendNextPending();
 
       try {
-        _socket!.add(jsonEncode({"type": "ping"}));
+        _sendPlain(jsonEncode({"type": "ping"}));
       } catch (_) {}
     });
   }

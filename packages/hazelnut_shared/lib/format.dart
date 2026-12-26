@@ -36,10 +36,11 @@ String dayLabel(String iso, {DateTime? now}) {
 
 /// Avatar mit Anfangsbuchstaben auf gedämpfter Fläche (Farbe stabil je Name).
 class LetterAvatar extends StatelessWidget {
-  const LetterAvatar({super.key, required this.name, this.size = 42});
+  const LetterAvatar({super.key, required this.name, this.size = 42, this.radius});
 
   final String name;
   final double size;
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +52,7 @@ class LetterAvatar extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: tint.withAlpha(0x40), borderRadius: BorderRadius.circular(size * 0.38)),
+        decoration: BoxDecoration(color: tint.withAlpha(0x40), borderRadius: BorderRadius.circular(radius ?? size * 0.38)),
         child: Text(
           name.isEmpty ? "?" : name.characters.first.toUpperCase(),
           style: TextStyle(color: c.text, fontSize: size * 0.42, fontWeight: FontWeight.w600),

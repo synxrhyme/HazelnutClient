@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import "package:hazelnut/init_service.dart";
 import "package:hazelnut/life_cycle_handler.dart";
 import "package:hazelnut/local_notifications.dart";
+import "package:hazelnut/main_desktop.dart" as desktop;
 import "package:hazelnut/route_observer.dart";
 import "package:flutter/material.dart";
 import "package:firebase_messaging/firebase_messaging.dart";
@@ -26,12 +27,14 @@ final routeObserver = GlobalRouteObserver();
 
 late final ProviderContainer container;
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return desktop.main(args);
+
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
   // Einmal pro Engine registrieren, vor allem anderen; doppelte Starts verhindert das Plugin
   // selbst (Log "duplicate background isolate" nach Neustart der Activity ist harmlos).
-  if (!Platform.isWindows) FirebaseMessaging.onBackgroundMessage(firebaseBackgroundMessageHandler);
+  FirebaseMessaging.onBackgroundMessage(firebaseBackgroundMessageHandler);
   runApp(const _InitWrapper());
 
   WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -28,7 +28,7 @@ import 'package:hazelnut_ui/update_dialog.dart';
 
 class InitService {
   static Future<void> initialize() async {
-    final dependencies = await createDependencies(navigatorKey);
+    final dependencies = await createDependencies();
     final setupComplete = await dependencies.prefsService.getBool("setupComplete") ?? false;
 
     container = ProviderContainer(
@@ -194,7 +194,7 @@ Future<void> initFullServices() async {
 
   //await ChatNotifications().init();
 
-  webSocketService.setUrl("wss://hazelnut.synxrhyme.com/ws/");
+  webSocketService.setUrl(serverUrl);
   webSocketService.onMessage = (data) => handleServerMessage(container, data);
   await webSocketService.connect();
 }
