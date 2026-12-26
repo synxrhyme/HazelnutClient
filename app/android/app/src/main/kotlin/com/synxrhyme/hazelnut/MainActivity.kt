@@ -1,6 +1,7 @@
 package com.synxrhyme.hazelnut
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -65,6 +66,12 @@ class MainActivity : FlutterActivity() {
             val shortcuts = chats.entries.take(ShortcutManagerCompat.getMaxShortcutCountPerActivity(this))
                 .map { (id, name) -> chatShortcut(id as String, name as String) }
             result.success(ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts))
+        }
+
+        // Gegenstück: update_dialog.dart
+        MethodChannel(messenger, "hazelnut/open_url").setMethodCallHandler { call, result ->
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
+            result.success(null)
         }
     }
 
