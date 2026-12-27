@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,6 +64,7 @@ class DesktopShell extends ChangeNotifier with WindowListener, TrayListener {
       center: true,
     ));
     await windowManager.setPreventClose(true);
+    const MethodChannel("hazelnut/window").setMethodCallHandler((_) => quit()); // hazelnut.exe --quit (Installer)
 
     await _initTray();
     unawaited(_initNotifications());

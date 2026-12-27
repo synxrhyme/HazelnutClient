@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <cwchar>
 #include <optional>
 
@@ -63,6 +65,9 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  channel_ = std::make_unique<flutter::MethodChannel<>>(
+      flutter_controller_->engine()->messenger(), "hazelnut/window",
+      &flutter::StandardMethodCodec::GetInstance());
   UpdateIcons(GetHandle(), false);
 
   // Das Fenster zeigt DesktopShell.init: beim Autostart bleibt es versteckt.
@@ -72,6 +77,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
+    channel_ = nullptr;
     flutter_controller_ = nullptr;
   }
 
@@ -82,6 +88,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_HAZELNUT_QUIT && channel_) {
+    channel_->InvokeMethod("quit", nullptr);
+    return 0;
+  }
   if (message == WM_NCACTIVATE) {
     UpdateIcons(hwnd, wparam != 0);
   } else if (message == WM_DPICHANGED || message == WM_DWMCOLORIZATIONCOLORCHANGED ||

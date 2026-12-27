@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "flutter_window.h"
+#include "resource.h"
 #include "utils.h"
 
 namespace {
@@ -25,6 +26,19 @@ bool ShowRunningInstance() {
   return !mutex || ::WaitForSingleObject(mutex, 3000) == WAIT_TIMEOUT;
 }
 
+// hazelnut.exe --quit: beendet die laufende App, auch aus dem Infobereich.
+int QuitRunningInstance() {
+  HANDLE mutex = ::OpenMutex(SYNCHRONIZE, FALSE, L"Local\\synxrhyme.Hazelnut");
+  if (!mutex) {
+    return EXIT_SUCCESS;
+  }
+  HWND window = ::FindWindow(L"FLUTTER_RUNNER_WIN32_WINDOW", kWindowTitle);
+  if (window) {
+    ::PostMessage(window, WM_HAZELNUT_QUIT, 0, 0);
+  }
+  return ::WaitForSingleObject(mutex, 5000) == WAIT_TIMEOUT ? EXIT_FAILURE : EXIT_SUCCESS;
+}
+
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -35,6 +49,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
+  if (::wcscmp(command_line, L"--quit") == 0) {
+    return QuitRunningInstance();
+  }
   if (ShowRunningInstance()) {
     return EXIT_SUCCESS;
   }
