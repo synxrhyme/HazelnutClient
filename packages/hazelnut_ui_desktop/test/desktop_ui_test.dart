@@ -17,6 +17,8 @@ import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_ui_desktop/hazelnut_ui_desktop.dart';
 import 'package:hazelnut_ui_desktop/src/widgets.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -429,6 +431,50 @@ void main() {
     expect(calls, ["setTitle", "hide", "aufräumen"]);
     await tester.pump(const Duration(milliseconds: 800));
     expect(calls.last, "destroy");
+  });
+
+  group("Update-Hinweis", () {
+    // Meldet die App an und liefert die abgefragten Adressen
+    Future<List<String>> login(WidgetTester tester, Future<http.Response> Function() answer) async {
+      final urls = <String>[];
+      await http.runWithClient(() async {
+        final app = await _open(tester);
+        app.emit("AUTHENTICATED");
+        await tester.pumpAndSettle();
+      }, () => MockClient((request) {
+        urls.add("${request.url}");
+        return answer();
+      }));
+      return urls;
+    }
+
+    testWidgets("neuere Windows-Version öffnet die Download-Seite", (tester) async {
+      final opened = <Object?>[];
+      const channel = MethodChannel("hazelnut/open_url");
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => opened.add(call.arguments));
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+
+      final urls = await login(tester, () async => http.Response('{"version": "1.0.3"}', 200));
+      expect(urls, ["https://hazelnut.synxrhyme.com/windows/latest.json"]);
+      expect(find.text("Update verfügbar"), findsOneWidget);
+      await tester.tap(find.text("Herunterladen"));
+      await tester.pumpAndSettle();
+      expect(opened, ["https://hazelnut.synxrhyme.com/download?platform=windows"]);
+    });
+
+    final silent = <String, Future<http.Response> Function()>{
+      "gleiche Version": () async => http.Response('{"version": "1.0.2"}', 200),
+      "noch kein Windows-Release": () async => http.Response("Not found", 404),
+      "kaputte Antwort": () async => http.Response("<html>", 200),
+      "kein Netz": () async => throw http.ClientException("offline"),
+    };
+    for (final MapEntry(key: name, value: answer) in silent.entries) {
+      testWidgets("kein Hinweis: $name", (tester) async {
+        expect(await login(tester, answer), hasLength(1));
+        expect(find.byType(Dialog), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   testWidgets("Rechtsklick auf Chat und Nachricht", (tester) async {

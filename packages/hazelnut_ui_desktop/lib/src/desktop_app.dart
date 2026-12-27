@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hazelnut_logic/app_dependencies.dart';
 import 'package:hazelnut_logic/database_service.dart';
@@ -93,15 +95,16 @@ class _DesktopAppState extends State<DesktopApp> {
   }
 
   Future<void> _checkForUpdate() async {
-    if (_updateShown) return;
+    if (_updateShown || !Platform.isWindows) return; // für Linux und macOS gibt es keine Releases
     try {
-      final update = await findUpdate();
+      final update = await findUpdate(folder: "windows");
       if (update == null || _updateShown) return;
       _updateShown = true;
       await _info(
         "Update verfügbar",
         "Hazelnut ${update.latest} ist da, du nutzt noch ${update.current}. "
-            "Für den Computer gibt es noch keinen Download auf der Website.",
+            "Die neue Version gibt es auf hazelnut.synxrhyme.com/download.",
+        download: true,
       );
     } catch (e) {
       debugPrint("[Update] Abgleich fehlgeschlagen: $e"); // nächster Versuch beim nächsten Login
@@ -119,13 +122,21 @@ class _DesktopAppState extends State<DesktopApp> {
           : "Der Server läuft noch mit Version $serverVersion und passt nicht zu deiner App ($current). "
                 "Nachrichten kannst du erst wieder senden und empfangen, wenn der Server aktualisiert ist. "
                 "Starte die App dann neu.",
+      download: appOutdated && Platform.isWindows,
     );
   }
 
-  Future<void> _info(String title, String text) async {
+  Future<void> _info(String title, String text, {bool download = false}) async {
     final context = _navigator.currentState?.overlay?.context;
     if (context == null || !context.mounted) return;
-    await askDialog(context, title: title, text: text, confirm: "OK", cancel: false);
+    final confirmed =
+        await askDialog(context, title: title, text: text, confirm: download ? "Herunterladen" : "OK", cancel: download);
+    if (!download || !confirmed) return;
+    try {
+      await const MethodChannel("hazelnut/open_url").invokeMethod("open", "$hazelnutSite/download?platform=windows");
+    } catch (e) {
+      debugPrint("[Update] Kein Browser gefunden: $e"); // die Adresse stand im Hinweis
+    }
   }
 
   @override

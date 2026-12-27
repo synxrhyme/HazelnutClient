@@ -15,9 +15,11 @@ bool isNewerVersion(String latest, String current) {
   return false;
 }
 
-/// Die veröffentlichte Version, wenn sie neuer ist als diese App, sonst null. Wirft ohne Netz.
-Future<({String latest, String current})?> findUpdate() async {
-  final response = await http.get(Uri.parse("$hazelnutSite/apk/latest.json")).timeout(const Duration(seconds: 10));
+/// Die veröffentlichte Version aus [folder] (apk oder windows), wenn sie neuer ist als diese App, sonst null.
+/// Null auch, solange es dort noch keinen Release gibt. Wirft ohne Netz.
+Future<({String latest, String current})?> findUpdate({String folder = "apk"}) async {
+  final response = await http.get(Uri.parse("$hazelnutSite/$folder/latest.json")).timeout(const Duration(seconds: 10));
+  if (response.statusCode == 404) return null;
   final String latest = jsonDecode(response.body)["version"];
   final String current = (await PackageInfo.fromPlatform()).version;
   return isNewerVersion(latest, current) ? (latest: latest, current: current) : null;

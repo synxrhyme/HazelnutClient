@@ -1,9 +1,11 @@
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
+#include <shellapi.h>
 
 #include <cwchar>
 #include <optional>
+#include <string>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "resource.h"
@@ -68,6 +70,25 @@ bool FlutterWindow::OnCreate() {
   channel_ = std::make_unique<flutter::MethodChannel<>>(
       flutter_controller_->engine()->messenger(), "hazelnut/window",
       &flutter::StandardMethodCodec::GetInstance());
+  url_channel_ = std::make_unique<flutter::MethodChannel<>>(
+      flutter_controller_->engine()->messenger(), "hazelnut/open_url",
+      &flutter::StandardMethodCodec::GetInstance());
+  url_channel_->SetMethodCallHandler([](const auto& call, auto result) {
+    // Nur Webadressen: ShellExecute würde sonst auch Programme starten.
+    const auto* url = std::get_if<std::string>(call.arguments());
+    if (!url || url->rfind("https://", 0) != 0) {
+      result->Error("bad_url");
+      return;
+    }
+    const std::wstring wide(url->begin(), url->end());  // Adressen sind ASCII
+    const auto code = reinterpret_cast<INT_PTR>(
+        ::ShellExecute(nullptr, L"open", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+    if (code > 32) {
+      result->Success();
+    } else {
+      result->Error("open_failed");
+    }
+  });
   UpdateIcons(GetHandle(), false);
 
   // Das Fenster zeigt DesktopShell.init: beim Autostart bleibt es versteckt.
@@ -78,6 +99,7 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
     channel_ = nullptr;
+    url_channel_ = nullptr;
     flutter_controller_ = nullptr;
   }
 

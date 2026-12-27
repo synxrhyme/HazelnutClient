@@ -10,44 +10,26 @@ Set-Location $PSScriptRoot
 # SHA-256 des Release-Zertifikats (oeffentlich). Ein anderer Key wuerde Updates bei allen Nutzern verhindern.
 $ReleaseCert = "734e48a89f03ae0b0cdcdc74029a72d3fc3a0641996d1fbf1c60bb466522452e"
 
-function Invoke-Checked([scriptblock]$Command, [string]$ErrorText) {
-    & $Command
-    if ($LASTEXITCODE -ne 0) { throw $ErrorText }
-}
+. .\release_common.ps1
 
-# versions.json fuer die Versionsauswahl der Website: je Version ein Eintrag im Format von latest.json, neueste zuerst.
-# Ohne vorhandene Liste kommt wenigstens die bisher veroeffentlichte Version mit hinein.
-function New-VersionList([string]$LatestJson, [string]$OldListJson, [string]$OldLatestJson) {
-    $source = if ($OldListJson) { $OldListJson } else { $OldLatestJson }
-    $new = $LatestJson | ConvertFrom-Json
-    $rest = if ($source) { $source | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.version -ne $new.version } }
-    $sorted = @($new) + @($rest) | Where-Object { $_ } | Sort-Object { [version]$_.version } -Descending
-    "[" + (@($sorted | ForEach-Object { ConvertTo-Json $_ }) -join ",`n") + "]"
-}
-
-$match = Select-String -Path pubspec.yaml -Pattern '^version:\s*(\d+)\.(\d{1,2})\.(\d{1,2})\s*$'
-if (-not $match) { throw "version in pubspec.yaml muss die Form 1.2.3 haben." }
-$major, $minor, $patch = $match.Matches[0].Groups[1..3].Value | ForEach-Object { [int]$_ }
-$version = "$major.$minor.$patch"
+$version = Get-AppVersion
+$major, $minor, $patch = $version.Split(".") | ForEach-Object { [int]$_ }
 $buildNumber = $major * 10000 + $minor * 100 + $patch   # steigt mit jeder Version, sonst lehnt Android Updates ab
 
-$dirty = git status --porcelain -- lib android assets pubspec.yaml pubspec.lock build.bat ../packages
-if ($LASTEXITCODE -ne 0) { throw "git status ist fehlgeschlagen." }
-if ($dirty) { throw "Erst committen, sonst landet unfertiger Code im Release:`n$($dirty -join "`n")" }
+Assert-Committed lib, android, assets, pubspec.yaml, pubspec.lock, build.bat, ../packages
 
 $old = Invoke-Checked { ssh $SshHost "mkdir -p $RemoteDir && if [ -e $RemoteDir/latest.json ]; then cat $RemoteDir/latest.json; fi" } "Der Pi ist nicht erreichbar."
-if ($old) {
-    $oldVersion = ($old -join "`n" | ConvertFrom-Json).version
-    if ([version]$version -le [version]$oldVersion) {
-        throw "Version $version ist nicht neuer als die veroeffentlichte $oldVersion. Erst version in pubspec.yaml erhoehen."
-    }
-}
+Assert-Newer $version ($old -join "`n")
 
 $oldList = Invoke-Checked { ssh $SshHost "if [ -e $RemoteDir/versions.json ]; then cat $RemoteDir/versions.json; fi" } "Der Pi ist nicht erreichbar."
 
 $outDir = "build\app\outputs\flutter-apk"
 Remove-Item "$outDir\app-*-release.apk" -ErrorAction SilentlyContinue   # nie eine alte APK hochladen
 Invoke-Checked { .\build.bat --build-number=$buildNumber } "Der Build ist fehlgeschlagen."
+
+# Ohne diese Dateien sind Absturzberichte der Version nicht lesbar, der naechste Build ueberschreibt sie
+New-Item -ItemType Directory "..\..\debug-symbols\$version" -Force | Out-Null
+Copy-Item debug_info\* "..\..\debug-symbols\$version" -Force
 
 $apksigner = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools\*\apksigner.bat" |
     Sort-Object { [version]$_.Directory.Name } | Select-Object -Last 1
