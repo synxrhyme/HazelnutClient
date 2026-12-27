@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,8 @@ import 'package:window_manager/window_manager.dart';
 
 /// Was der Autostart mitgibt: Hazelnut bleibt dann im Infobereich.
 const hiddenArgument = "--hidden";
+
+const _assets = "packages/hazelnut_ui_desktop/assets/";
 
 class DesktopPreferences {
   DesktopPreferences(this._prefs);
@@ -44,6 +47,11 @@ class DesktopShell extends ChangeNotifier with WindowListener, TrayListener {
   /// Klick auf eine Meldung.
   void Function(int chatId)? onOpenChat;
 
+  /// Letzte Schritte vor dem Beenden. Dauern sie zu lange, endet das Programm trotzdem.
+  Future<void> Function()? onQuit;
+
+  static const _taskbar = MethodChannel("hazelnut/taskbar");
+
   final _notifications = FlutterLocalNotificationsPlugin();
   bool _trayReady = false;
   bool _notificationsReady = false;
@@ -71,7 +79,12 @@ class DesktopShell extends ChangeNotifier with WindowListener, TrayListener {
 
   Future<void> _initTray() async {
     try {
-      await trayManager.setIcon("packages/hazelnut_ui_desktop/assets/tray.${Platform.isWindows ? "ico" : "png"}");
+      if (Platform.isWindows) {
+        _taskbar.setMethodCallHandler((call) => _setWindowsTrayIcon(light: call.arguments as bool));
+        await _setWindowsTrayIcon(light: await _taskbar.invokeMethod<bool>("isLight") ?? false);
+      } else {
+        await trayManager.setIcon("${_assets}tray.png");
+      }
       if (!Platform.isLinux) await trayManager.setToolTip("Hazelnut");
       await trayManager.setContextMenu(Menu(items: [
         MenuItem(key: "open", label: "Hazelnut öffnen"),
@@ -85,17 +98,21 @@ class DesktopShell extends ChangeNotifier with WindowListener, TrayListener {
     }
   }
 
+  Future<void> _setWindowsTrayIcon({required bool light}) =>
+      trayManager.setIcon("${_assets}tray${light ? "_black" : ""}.ico");
+
   Future<void> _initNotifications() async {
     try {
       await _notifications.initialize(
-        const InitializationSettings(
+        InitializationSettings(
           windows: WindowsInitializationSettings(
             appName: "Hazelnut",
             appUserModelId: "synxrhyme.Hazelnut",
             guid: "8a0c4a52-6f0e-4d0b-9c53-2f7b1f6f5e41",
+            iconPath: File("${File(Platform.resolvedExecutable).parent.path}/data/flutter_assets/${_assets}notification.png").absolute.path.replaceAll("/", r"\"),
           ),
-          linux: LinuxInitializationSettings(defaultActionName: "Öffnen"),
-          macOS: DarwinInitializationSettings(),
+          linux: const LinuxInitializationSettings(defaultActionName: "Öffnen"),
+          macOS: const DarwinInitializationSettings(),
         ),
         onDidReceiveNotificationResponse: (response) {
           final chatId = int.tryParse(response.payload ?? "");
@@ -141,7 +158,14 @@ class DesktopShell extends ChangeNotifier with WindowListener, TrayListener {
   Future<void> setAutostart(bool value) => value ? launchAtStartup.enable() : launchAtStartup.disable();
 
   Future<void> quit() async {
+    await windowManager.setTitle(""); // ein neuer Start wartet dann, statt dieses Fenster zu holen
+    await windowManager.hide();
     if (_trayReady) await trayManager.destroy();
+    try {
+      await onQuit?.call().timeout(const Duration(milliseconds: 800));
+    } catch (e) {
+      debugPrint("[Desktop] Beim Beenden: $e");
+    }
     await windowManager.destroy();
   }
 

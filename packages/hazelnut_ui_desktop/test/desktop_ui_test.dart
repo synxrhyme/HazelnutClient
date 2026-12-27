@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -407,6 +408,27 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(runs, 11);
+  });
+
+  testWidgets("Beenden: Fenster sofort weg, Aufräumen hat eine Obergrenze", (tester) async {
+    final calls = <String>[];
+    const channel = MethodChannel("window_manager");
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    SharedPreferences.setMockInitialValues({});
+    final shell = DesktopShell(DesktopPreferences(await SharedPreferences.getInstance()));
+    shell.onQuit = () {
+      calls.add("aufräumen");
+      return Completer<void>().future; // hängt
+    };
+    shell.quit();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(calls, ["setTitle", "hide", "aufräumen"]);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(calls.last, "destroy");
   });
 
   testWidgets("Rechtsklick auf Chat und Nachricht", (tester) async {

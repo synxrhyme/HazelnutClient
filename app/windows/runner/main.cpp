@@ -12,7 +12,7 @@ constexpr const wchar_t kWindowTitle[] = L"Hazelnut";
 // Hazelnut läuft nach dem Schließen im Infobereich weiter. Ein zweiter Start
 // holt dann das vorhandene Fenster, statt dieselben Datenbanken zu öffnen.
 bool ShowRunningInstance() {
-  ::CreateMutex(nullptr, FALSE, L"Local\\synxrhyme.Hazelnut");
+  HANDLE mutex = ::CreateMutex(nullptr, TRUE, L"Local\\synxrhyme.Hazelnut");
   if (::GetLastError() != ERROR_ALREADY_EXISTS) {
     return false;
   }
@@ -21,7 +21,8 @@ bool ShowRunningInstance() {
     ::ShowWindow(window, ::IsIconic(window) ? SW_RESTORE : SW_SHOW);
     ::SetForegroundWindow(window);
   }
-  return true;
+  // Wird die Sperre frei, war die andere Instanz gerade am Beenden: normal starten.
+  return !mutex || ::WaitForSingleObject(mutex, 3000) == WAIT_TIMEOUT;
 }
 
 }  // namespace
@@ -63,6 +64,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
-  ::CoUninitialize();
+  // Dart hat schon aufgeräumt (DesktopShell.quit). Der Abbau der Engine stürzte
+  // hier ab, weil das Fenster noch Nachrichten an sie weitergab.
+  ::TerminateProcess(::GetCurrentProcess(), EXIT_SUCCESS);
   return EXIT_SUCCESS;
 }

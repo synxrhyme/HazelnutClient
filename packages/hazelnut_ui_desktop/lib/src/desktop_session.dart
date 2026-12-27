@@ -64,6 +64,7 @@ class DesktopSession {
     }
     frames.addListener(_updateConnection);
     shell.onOpenChat = (chatId) => openChat.value = chatId;
+    shell.onQuit = _quit;
 
     deps.webSocketService
       ..frameLog = frames
@@ -107,6 +108,12 @@ class DesktopSession {
           ? "${sanitizeRawInput(message.senderName, maxLength: 30)}: ${sanitizeRawInput(message.text, maxLength: 200)}"
           : "Neue Nachricht",
     );
+  }
+
+  Future<void> _quit() async {
+    unawaited(deps.webSocketService.close(true)); // die Antwort des Servers nicht abwarten
+    final db = deps.databaseService; // schließt erst nach laufenden Schreibzugriffen
+    await Future.wait([db.chatDb.close(), db.messageDb.close(), db.userDb.close()]);
   }
 
   Future<void> dispose() async {
