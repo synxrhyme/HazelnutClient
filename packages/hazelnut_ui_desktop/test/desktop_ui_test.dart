@@ -15,6 +15,7 @@ import 'package:hazelnut_logic/websocket_bus.dart';
 import 'package:hazelnut_logic/websocket_service.dart';
 import 'package:hazelnut_shared/models.dart';
 import 'package:hazelnut_ui_desktop/hazelnut_ui_desktop.dart';
+import 'package:hazelnut_ui_desktop/src/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -370,6 +371,42 @@ void main() {
     app.emit("REGISTERED");
     await tester.pumpAndSettle();
     expect(find.text("Noch keine Chats"), findsOneWidget);
+  });
+
+  testWidgets("Kontextmenü öffnet und schließt in höchstens 50 ms, die Aktion läuft sofort", (tester) async {
+    await _open(tester);
+    var runs = 0;
+    Future<void> open() async {
+      showMenuAt(tester.element(find.byType(Scaffold).first), const Offset(300, 300), [
+        (label: "Erster", shortcut: null, run: () => runs++),
+        (label: "Zweiter", shortcut: null, run: () => runs += 10),
+      ]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.widget<FadeTransition>(find.ancestor(of: find.text("Zweiter"), matching: find.byType(FadeTransition)).first).opacity.value, 1);
+    }
+
+    await open();
+    await tester.tap(find.text("Erster"));
+    await tester.idle();
+    expect(runs, 1); // noch vor dem nächsten Bild
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 51));
+    await tester.pump();
+    expect(find.text("Erster"), findsNothing);
+
+    await open();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text("Erster"), findsNothing);
+    expect(runs, 1);
+
+    await open();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(runs, 11);
   });
 
   testWidgets("Rechtsklick auf Chat und Nachricht", (tester) async {

@@ -93,6 +93,8 @@ Future<void> showMenuAt(BuildContext context, Offset position, List<MenuEntry> e
   final entry = await showMenu<MenuEntry>(
     context: context,
     constraints: const BoxConstraints.tightFor(width: 224),
+    // gilt auch fürs Schließen, reverseDuration beachtet showMenu nicht
+    popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 50)),
     position: RelativeRect.fromRect(position & Size.zero, Offset.zero & overlay.size),
     items: [
       for (final e in entries)
