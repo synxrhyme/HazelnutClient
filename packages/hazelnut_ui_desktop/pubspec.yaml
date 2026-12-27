@@ -32,6 +32,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/tray.ico
-    - assets/tray_black.ico
     - assets/notification.png
     - assets/tray.png

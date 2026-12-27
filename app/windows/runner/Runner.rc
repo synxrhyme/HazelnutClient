@@ -53,9 +53,9 @@ END
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
 IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
-// Logo ohne Hintergrund, dieselben Dateien wie im Infobereich
-IDI_LOGO_WHITE          ICON                    "..\\..\\..\\packages\\hazelnut_ui_desktop\\assets\\tray.ico"
-IDI_LOGO_BLACK          ICON                    "..\\..\\..\\packages\\hazelnut_ui_desktop\\assets\\tray_black.ico"
+// Logo ohne Hintergrund für die Titelleiste
+IDI_LOGO_WHITE          ICON                    "resources\\logo_white.ico"
+IDI_LOGO_BLACK          ICON                    "resources\\logo_black.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////

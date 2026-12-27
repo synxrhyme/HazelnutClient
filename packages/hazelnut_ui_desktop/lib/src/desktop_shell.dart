@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,8 +49,6 @@ class DesktopShell extends ChangeNotifier with WindowListener, TrayListener {
   /// Letzte Schritte vor dem Beenden. Dauern sie zu lange, endet das Programm trotzdem.
   Future<void> Function()? onQuit;
 
-  static const _taskbar = MethodChannel("hazelnut/taskbar");
-
   final _notifications = FlutterLocalNotificationsPlugin();
   bool _trayReady = false;
   bool _notificationsReady = false;
@@ -79,12 +76,7 @@ class DesktopShell extends ChangeNotifier with WindowListener, TrayListener {
 
   Future<void> _initTray() async {
     try {
-      if (Platform.isWindows) {
-        _taskbar.setMethodCallHandler((call) => _setWindowsTrayIcon(light: call.arguments as bool));
-        await _setWindowsTrayIcon(light: await _taskbar.invokeMethod<bool>("isLight") ?? false);
-      } else {
-        await trayManager.setIcon("${_assets}tray.png");
-      }
+      await trayManager.setIcon("${_assets}tray.${Platform.isWindows ? "ico" : "png"}");
       if (!Platform.isLinux) await trayManager.setToolTip("Hazelnut");
       await trayManager.setContextMenu(Menu(items: [
         MenuItem(key: "open", label: "Hazelnut öffnen"),
@@ -97,9 +89,6 @@ class DesktopShell extends ChangeNotifier with WindowListener, TrayListener {
       debugPrint("[Desktop] Kein Symbol im Infobereich: $e");
     }
   }
-
-  Future<void> _setWindowsTrayIcon({required bool light}) =>
-      trayManager.setIcon("${_assets}tray${light ? "_black" : ""}.ico");
 
   Future<void> _initNotifications() async {
     try {

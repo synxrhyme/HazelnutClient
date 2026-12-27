@@ -1,7 +1,5 @@
 #include "flutter_window.h"
 
-#include <flutter/standard_method_codec.h>
-
 #include <cwchar>
 #include <optional>
 
@@ -10,31 +8,35 @@
 
 namespace {
 
-// Windows trennt das Design der Apps (Titelleiste) von dem der Taskleiste.
-bool IsLight(const wchar_t* value) {
-  DWORD light = 0;
-  DWORD size = sizeof(light);
-  ::RegGetValue(HKEY_CURRENT_USER,
-                L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                value, RRF_RT_REG_DWORD, nullptr, &light, &size);
-  return light != 0;
+DWORD ReadSetting(const wchar_t* key, const wchar_t* value) {
+  DWORD data = 0;
+  DWORD size = sizeof(data);
+  ::RegGetValue(HKEY_CURRENT_USER, key, value, RRF_RT_REG_DWORD, nullptr, &data, &size);
+  return data;
 }
 
-bool IsTaskbarLight() { return IsLight(L"SystemUsesLightTheme"); }
+// Aktive Titelleisten können die Akzentfarbe tragen, sonst folgen sie dem App-Design.
+bool IsTitleBarLight(bool active) {
+  constexpr wchar_t kDwm[] = L"Software\\Microsoft\\Windows\\DWM";
+  if (active && ReadSetting(kDwm, L"ColorPrevalence")) {
+    const DWORD color = ReadSetting(kDwm, L"AccentColor");  // 0xAABBGGRR
+    return GetRValue(color) * 299 + GetGValue(color) * 587 + GetBValue(color) * 114 > 128000;
+  }
+  return ReadSetting(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"AppsUseLightTheme") != 0;
+}
 
-void SetLogo(HWND window, WPARAM type, int metric, bool light) {
+void SetIcon(HWND window, WPARAM type, int metric, int resource) {
   const int size = ::GetSystemMetricsForDpi(metric, ::GetDpiForWindow(window));
-  HANDLE icon = ::LoadImage(
-      ::GetModuleHandle(nullptr),
-      MAKEINTRESOURCE(light ? IDI_LOGO_BLACK : IDI_LOGO_WHITE), IMAGE_ICON,
-      size, size, LR_SHARED);
+  HANDLE icon = ::LoadImage(::GetModuleHandle(nullptr), MAKEINTRESOURCE(resource),
+                            IMAGE_ICON, size, size, LR_SHARED);
   ::SendMessage(window, WM_SETICON, type, reinterpret_cast<LPARAM>(icon));
 }
 
-// Klein für die Titelleiste, groß für die Taskleiste.
-void UpdateLogos(HWND window) {
-  SetLogo(window, ICON_SMALL, SM_CXSMICON, IsLight(L"AppsUseLightTheme"));
-  SetLogo(window, ICON_BIG, SM_CXICON, IsTaskbarLight());
+// Klein für die Titelleiste ohne Hintergrund, groß für Taskleiste und Alt+Tab.
+void UpdateIcons(HWND window, bool active) {
+  SetIcon(window, ICON_SMALL, SM_CXSMICON, IsTitleBarLight(active) ? IDI_LOGO_BLACK : IDI_LOGO_WHITE);
+  SetIcon(window, ICON_BIG, SM_CXICON, IDI_APP_ICON);
 }
 
 }  // namespace
@@ -61,14 +63,7 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
-
-  taskbar_channel_ = std::make_unique<flutter::MethodChannel<>>(
-      flutter_controller_->engine()->messenger(), "hazelnut/taskbar",
-      &flutter::StandardMethodCodec::GetInstance());
-  taskbar_channel_->SetMethodCallHandler([](const auto& call, auto result) {
-    result->Success(flutter::EncodableValue(IsTaskbarLight()));
-  });
-  UpdateLogos(GetHandle());
+  UpdateIcons(GetHandle(), false);
 
   // Das Fenster zeigt DesktopShell.init: beim Autostart bleibt es versteckt.
 
@@ -77,7 +72,6 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
-    taskbar_channel_ = nullptr;
     flutter_controller_ = nullptr;
   }
 
@@ -88,14 +82,12 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
-  if (message == WM_DPICHANGED ||
+  if (message == WM_NCACTIVATE) {
+    UpdateIcons(hwnd, wparam != 0);
+  } else if (message == WM_DPICHANGED || message == WM_DWMCOLORIZATIONCOLORCHANGED ||
       (message == WM_SETTINGCHANGE && lparam &&
        ::wcscmp(reinterpret_cast<LPCWSTR>(lparam), L"ImmersiveColorSet") == 0)) {
-    UpdateLogos(hwnd);
-    if (taskbar_channel_) {
-      taskbar_channel_->InvokeMethod(
-          "changed", std::make_unique<flutter::EncodableValue>(IsTaskbarLight()));
-    }
+    UpdateIcons(hwnd, ::GetForegroundWindow() == hwnd);
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.
