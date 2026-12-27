@@ -120,6 +120,8 @@ class _Client {
   }
 
   Future<void> stop() async {
+    await session.deps.webSocketService.close(true);
+    await Future.delayed(const Duration(milliseconds: 500)); // letzte Bestätigungen noch verarbeiten
     await session.dispose();
     await session.deps.webSocketService.deviceKey.delete();
     final db = session.deps.databaseService;
